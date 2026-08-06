@@ -59,17 +59,22 @@
     pnpm = { arch = "pnpm"; nixpkgs = "pnpm"; };
     yarn = { arch = "yarn"; nixpkgs = "yarn"; };
 
-    # An interpreter and a fast env/package manager -- the floor under a per-project uv/venv
-    # workflow, deliberately WITHOUT the scientific stack or any ML framework. Those belong in
-    # per-project environments, reproducible per repo, not as one global version fighting every
-    # project that disagrees with it.
+  };
+
+  # ── Rust ───────────────────────────────────────────────────────────────────────────────────
+  rust = {
+    # rustup, not rust: a toolchain manager, because Rust projects routinely need a pinned or
+    # nightly compiler and a single host rustc cannot express that.
+    rustup = { arch = "rustup"; nixpkgs = "rustup"; };
+    cargo-tauri = { arch = "cargo-tauri"; nixpkgs = "cargo-tauri"; };
+  };
+
+  # ── Python ─────────────────────────────────────────────────────────────────────────────────
+  # The host-level floor: an interpreter plus uv. Project pyproject.toml and uv.lock files own
+  # every dependency, virtual environment, Python version, and Python CLI beyond these two.
+  python = {
     python = { arch = "python"; nixpkgs = "python3"; };
     uv = { arch = "uv"; nixpkgs = "uv"; };
-
-    # rustup, not rust: a toolchain MANAGER, because Rust work routinely needs a pinned or nightly
-    # toolchain per project and a single system rustc cannot express that. `rust` exists on both
-    # platforms if you genuinely want one fixed compiler instead.
-    rustup = { arch = "rustup"; nixpkgs = "rustup"; };
   };
 
   # ── Editors ─────────────────────────────────────────────────────────────────────────────────
@@ -95,6 +100,7 @@
     filter-repo = { arch = "git-filter-repo"; nixpkgs = "git-filter-repo"; };
     crypt = { arch = "git-crypt"; nixpkgs = "git-crypt"; };
     transcrypt = { arch = "transcrypt"; nixpkgs = "transcrypt"; aur = true; };
+    github-desktop = { arch = "github-desktop"; nixpkgs = "github-desktop"; };
   };
 
   # ── Document processing LIBRARIES ───────────────────────────────────────────────────────────
@@ -104,8 +110,19 @@
   documents = {
     pypdf = { arch = "python-pypdf"; nixpkgs = "python3Packages.pypdf"; };
     pymupdf = { arch = "python-pymupdf"; nixpkgs = "python3Packages.pymupdf"; };
-    pdfplumber = { arch = "python-pdfplumber"; nixpkgs = "python3Packages.pdfplumber"; };
-    extract-msg = { arch = "python-extract-msg"; nixpkgs = "python3Packages.extract-msg"; };
+    pdfplumber = {
+      arch = "python-pdfplumber";
+      nixpkgs = "python3Packages.pdfplumber";
+      aur = true;
+      nixpkgsOverride = pkgs:
+        pkgs.python3Packages.pdfplumber.override {
+          pandas-stubs = pkgs.python3Packages.pandas-stubs.overridePythonAttrs (_: {
+            doCheck = false;
+            pythonImportsCheck = [ ];
+          });
+        };
+    };
+    extract-msg = { arch = "python-extract-msg"; nixpkgs = "python3Packages.extract-msg"; aur = true; };
   };
 
   # ── Typst tooling ───────────────────────────────────────────────────────────────────────────
@@ -122,6 +139,9 @@
     mold = { arch = "mold"; nixpkgs = "mold"; };
     ccache = { arch = "ccache"; nixpkgs = "ccache"; };
     patchelf = { arch = "patchelf"; nixpkgs = "patchelf"; };
+    cmake = { arch = "cmake"; nixpkgs = "cmake"; };
+    tidy = { arch = "tidy"; nixpkgs = "html-tidy"; };
+    linuxdeploy-appimage = { arch = "linuxdeploy-appimage"; nixpkgs = "linuxdeploy"; aur = true; };
     direnv = { arch = "direnv"; nixpkgs = "direnv"; };
   };
 }
