@@ -82,14 +82,41 @@
   # Named, never defaulted. Editor choice is the most personal selection in this table and there
   # is no house pick -- an empty selection is the correct state for a machine whose owner has not
   # said. Listed here only so the choice is declared rather than hand-installed and forgotten.
+  #
+  # `emacs` is NOT here: it moved to nixsh's `edit` group as `emacs-nox`. Two separate reasons, and
+  # the second is the one that decides it. The package was wrong -- nixpkgs' `emacs` and Arch's
+  # `emacs` are both the GTK-linked build, which is not what a terminal Emacs user wants and which
+  # CONFLICTS with `emacs-nox` in pacman, so the two can never be installed side by side. And
+  # `emacs-nox` has no display mode AT ALL, which is exactly nixsh's own stated placement test
+  # ("does the tool have a display mode, and is that its DEFAULT? no -> nixsh"), putting it beside
+  # neovim, helix and nano rather than beside the IDEs below.
   editors = {
     neovim = { arch = "neovim"; nixpkgs = "neovim"; };
     helix = { arch = "helix"; nixpkgs = "helix"; };
-    emacs = { arch = "emacs"; nixpkgs = "emacs"; };
     zed = { arch = "zed"; nixpkgs = "zed-editor"; };
     # The MIT-licensed build, not Microsoft's branded binary -- that one is AUR-only on Arch and
     # unfree in nixpkgs, so it would not resolve cleanly on either platform from this table.
     vscode = { arch = "code"; nixpkgs = "vscodium"; };
+    gnome-builder = { arch = "gnome-builder"; nixpkgs = "gnome-builder"; };
+    qtcreator = { arch = "qtcreator"; nixpkgs = "qtcreator"; };
+    # JetBrains' two Apache-2.0 IDEs, and the one pair in this table where the obvious nixpkgs name
+    # is a TRAP. JetBrains merged its Community and Ultimate editions into a single distribution in
+    # 2025, and nixpkgs followed: `jetbrains.idea-community` and `jetbrains.pycharm-community` are
+    # now aliases that THROW ("has been removed as it has been discontinued"), while the bare
+    # `jetbrains.idea` / `jetbrains.pycharm` are the unified, UNFREE distribution. The open-source
+    # builds -- Apache-2.0, the same licence Arch's own packages carry -- kept the `-oss` suffix,
+    # and those are what belong here.
+    #
+    # This is the class of error `lib.hasAttrByPath` cannot see: a throwing alias IS present as an
+    # attribute, so modules/nixos.nix's own `resolves` guard passes it and the failure only appears
+    # when a consumer force-evaluates its whole system closure. Verified by force-evaluation, not
+    # by existence, against nixpkgs 38a4887411571457d700c51c64a6e49ead2ed5ab.
+    #
+    # Keys are the full pacman names rather than a shortened `intellij`/`pycharm`, because the very
+    # distinction the upstream merge blurred -- which edition -- is one a selection should have to
+    # state out loud.
+    intellij-idea-community-edition = { arch = "intellij-idea-community-edition"; nixpkgs = "jetbrains.idea-oss"; };
+    pycharm-community-edition = { arch = "pycharm-community-edition"; nixpkgs = "jetbrains.pycharm-oss"; };
   };
 
   # ── git beyond git ──────────────────────────────────────────────────────────────────────────
@@ -102,6 +129,10 @@
     crypt = { arch = "git-crypt"; nixpkgs = "git-crypt"; };
     transcrypt = { arch = "transcrypt"; nixpkgs = "transcrypt"; aur = true; };
     github-desktop = { arch = "github-desktop"; nixpkgs = "github-desktop"; };
+    # A graphical three-way diff/merge tool -- filed here rather than under `editors` because what
+    # you reach for it FOR is `git difftool` / `git mergetool`, the same slot `delta` above fills
+    # for reading a diff. It resolves a conflict; it is not where you write code.
+    meld = { arch = "meld"; nixpkgs = "meld"; };
   };
 
   # ── Document processing LIBRARIES ───────────────────────────────────────────────────────────
