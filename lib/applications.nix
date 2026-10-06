@@ -26,7 +26,7 @@
 #   probes      here: WHICH probes, WHAT they ask      declaration: THIS cluster's budget override
 #   credentials here: WHICH VARIABLES carry secrets    declaration: WHICH SECRET delivers them
 #   hardening   here: what the software TOLERATES      declaration: whether to STAMP it (`harden`)
-{}:
+{ }:
 {
   applications = {
     bytestash = {
@@ -51,7 +51,10 @@
       # `JWT_SECRET` signs the sessions it hands out. `OIDC_CLIENT_SECRET` authenticates it to the
       # identity provider when the OIDC switches in `env` are on -- which is a deployment's
       # decision, so the variable is catalogued and the decision is not.
-      credentials = [ "JWT_SECRET" "OIDC_CLIENT_SECRET" ];
+      credentials = [
+        "JWT_SECRET"
+        "OIDC_CLIENT_SECRET"
+      ];
 
       # WHAT IT CAN BE LOCKED DOWN TO, as classes rather than numbers. Every line here is a claim
       # about the software: it is a Node process serving HTTP on an unprivileged port, so it needs
@@ -85,9 +88,24 @@
       # wakes it from zero and holds a request open while it boots has a longer budget than this
       # and says so in its declaration.
       probes = {
-        readiness = { path = "/"; periodSeconds = 10; failureThreshold = 6; timeoutSeconds = 5; };
-        liveness = { path = "/"; periodSeconds = 20; failureThreshold = 6; timeoutSeconds = 5; };
-        startup = { path = "/"; periodSeconds = 5; failureThreshold = 24; timeoutSeconds = 5; };
+        readiness = {
+          path = "/";
+          periodSeconds = 10;
+          failureThreshold = 6;
+          timeoutSeconds = 5;
+        };
+        liveness = {
+          path = "/";
+          periodSeconds = 20;
+          failureThreshold = 6;
+          timeoutSeconds = 5;
+        };
+        startup = {
+          path = "/";
+          periodSeconds = 5;
+          failureThreshold = 24;
+          timeoutSeconds = 5;
+        };
       };
 
       note = ''
@@ -153,8 +171,18 @@
       # serves immediately, so there is no slow first boot for a startup probe to cover, and a
       # declaration that tries to budget one for this app is refused rather than ignored.
       probes = {
-        readiness = { path = "/"; periodSeconds = 10; failureThreshold = 6; timeoutSeconds = 1; };
-        liveness = { path = "/"; periodSeconds = 20; failureThreshold = 6; timeoutSeconds = 1; };
+        readiness = {
+          path = "/";
+          periodSeconds = 10;
+          failureThreshold = 6;
+          timeoutSeconds = 1;
+        };
+        liveness = {
+          path = "/";
+          periodSeconds = 20;
+          failureThreshold = 6;
+          timeoutSeconds = 1;
+        };
       };
 
       note = ''

@@ -30,33 +30,86 @@
 {
   # ── Cloud provider CLIs ─────────────────────────────────────────────────────────────────────
   providers = {
-    gcp = { arch = "google-cloud-cli"; nixpkgs = "google-cloud-sdk"; aur = true; };
-    aws = { arch = "aws-cli-v2"; nixpkgs = "awscli2"; };
-    azure = { arch = "azure-cli"; nixpkgs = "azure-cli"; };
-    cloudflare = { arch = "wrangler"; nixpkgs = "wrangler"; };
-    hetzner = { arch = "hcloud"; nixpkgs = "hcloud"; };
-    digitalocean = { arch = "doctl"; nixpkgs = "doctl"; };
-    vultr = { arch = "vultr-cli"; nixpkgs = "vultr-cli"; };
-    scaleway = { arch = "scaleway-cli"; nixpkgs = "scaleway-cli"; };
+    gcp = {
+      arch = "google-cloud-cli";
+      nixpkgs = "google-cloud-sdk";
+      aur = true;
+    };
+    aws = {
+      arch = "aws-cli-v2";
+      nixpkgs = "awscli2";
+    };
+    azure = {
+      arch = "azure-cli";
+      nixpkgs = "azure-cli";
+    };
+    cloudflare = {
+      arch = "wrangler";
+      nixpkgs = "wrangler";
+    };
+    hetzner = {
+      arch = "hcloud";
+      nixpkgs = "hcloud";
+    };
+    digitalocean = {
+      arch = "doctl";
+      nixpkgs = "doctl";
+    };
+    vultr = {
+      arch = "vultr-cli";
+      nixpkgs = "vultr-cli";
+    };
+    scaleway = {
+      arch = "scaleway-cli";
+      nixpkgs = "scaleway-cli";
+    };
   };
 
   # ── Infrastructure as code ──────────────────────────────────────────────────────────────────
   iac = {
     # The binary is `tofu`; the package is `opentofu` on both channels.
-    opentofu = { arch = "opentofu"; nixpkgs = "opentofu"; };
-    terragrunt = { arch = "terragrunt"; nixpkgs = "terragrunt"; };
-    packer = { arch = "packer"; nixpkgs = "packer"; };
+    opentofu = {
+      arch = "opentofu";
+      nixpkgs = "opentofu";
+    };
+    terragrunt = {
+      arch = "terragrunt";
+      nixpkgs = "terragrunt";
+    };
+    packer = {
+      arch = "packer";
+      nixpkgs = "packer";
+    };
   };
 
   # ── Kubernetes CLIENT tooling ───────────────────────────────────────────────────────────────
   # Deliberately clients only. Running a cluster is nixk3s's job; this is what you type at one.
   kubernetes = {
-    k9s = { arch = "k9s"; nixpkgs = "k9s"; };
-    kubectx = { arch = "kubectx"; nixpkgs = "kubectx"; };
-    helm = { arch = "helm"; nixpkgs = "kubernetes-helm"; };
-    helmfile = { arch = "helmfile"; nixpkgs = "helmfile"; };
-    minikube = { arch = "minikube"; nixpkgs = "minikube"; };
-    kind = { arch = "kind-bin"; nixpkgs = "kind"; aur = true; };
+    k9s = {
+      arch = "k9s";
+      nixpkgs = "k9s";
+    };
+    kubectx = {
+      arch = "kubectx";
+      nixpkgs = "kubectx";
+    };
+    helm = {
+      arch = "helm";
+      nixpkgs = "kubernetes-helm";
+    };
+    helmfile = {
+      arch = "helmfile";
+      nixpkgs = "helmfile";
+    };
+    minikube = {
+      arch = "minikube";
+      nixpkgs = "minikube";
+    };
+    kind = {
+      arch = "kind-bin";
+      nixpkgs = "kind";
+      aur = true;
+    };
   };
 
   # ── Remote object storage ───────────────────────────────────────────────────────────────────
@@ -64,7 +117,10 @@
   # declares its own `pkgs.rclone` wherever `nixcloud.enable = true` -- the same package its FUSE
   # mount units already invoke by store path. Do not re-add it to this table.
   storage = {
-    s3cmd = { arch = "s3cmd"; nixpkgs = "s3cmd"; };
+    s3cmd = {
+      arch = "s3cmd";
+      nixpkgs = "s3cmd";
+    };
   };
 
   # ── Observability / log-analytics CLIs ──────────────────────────────────────────────────────
@@ -91,23 +147,48 @@
     # `archRepoOn` lift applies, because no derivative's own repository resolves this name today.
     # No nixpkgs derivation exists either, checked by force-evaluating the full top-level
     # attribute set (27707 names, nothing matching `axiom` in any case).
-    axiom = { arch = "axiom-bin"; nixpkgs = null; aur = true; };
+    axiom = {
+      arch = "axiom-bin";
+      nixpkgs = null;
+      aur = true;
+    };
   };
 
   # ── Language toolchains ─────────────────────────────────────────────────────────────────────
   languages = {
-    go = { arch = "go"; nixpkgs = "go"; };
-    deno = { arch = "deno"; nixpkgs = "deno"; };
-    bun = { arch = "bun"; nixpkgs = "bun"; };
-    node = { arch = "nodejs"; nixpkgs = "nodejs"; };
-    pnpm = { arch = "pnpm"; nixpkgs = "pnpm"; };
-    yarn = { arch = "yarn"; nixpkgs = "yarn"; };
+    go = {
+      arch = "go";
+      nixpkgs = "go";
+    };
+    deno = {
+      arch = "deno";
+      nixpkgs = "deno";
+    };
+    bun = {
+      arch = "bun";
+      nixpkgs = "bun";
+    };
+    node = {
+      arch = "nodejs";
+      nixpkgs = "nodejs";
+    };
+    pnpm = {
+      arch = "pnpm";
+      nixpkgs = "pnpm";
+    };
+    yarn = {
+      arch = "yarn";
+      nixpkgs = "yarn";
+    };
     # Not a runtime or a package manager -- it rewrites the version RANGES in package.json
     # itself, reporting and applying updates beyond what the declared ranges already allow.
     # That is the reason to reach for it over `npm outdated`/`pnpm outdated`, which only report
     # within the ranges you already wrote. Filed here beside node/pnpm/yarn anyway: it is the
     # same Node-ecosystem workflow tool, not a separate class this table has a home for.
-    npm-check-updates = { arch = "npm-check-updates"; nixpkgs = "npm-check-updates"; };
+    npm-check-updates = {
+      arch = "npm-check-updates";
+      nixpkgs = "npm-check-updates";
+    };
   };
 
   # ── Rust ───────────────────────────────────────────────────────────────────────────────────
@@ -118,15 +199,29 @@
     stable-toolchain = {
       arch = "rust";
       nixpkgs = "rustc";
-      nixpkgsOverride = pkgs: pkgs.symlinkJoin {
-        name = "rust-stable-toolchain-${pkgs.rustc.version}";
-        paths = with pkgs; [ rustc cargo rustfmt clippy rust-analyzer ];
-      };
+      nixpkgsOverride =
+        pkgs:
+        pkgs.symlinkJoin {
+          name = "rust-stable-toolchain-${pkgs.rustc.version}";
+          paths = with pkgs; [
+            rustc
+            cargo
+            rustfmt
+            clippy
+            rust-analyzer
+          ];
+        };
     };
     # Keep rustup as the alternative for hosts that need per-project pinned or nightly compilers.
     # A host selects this OR stable-toolchain: both provide the same command names.
-    rustup = { arch = "rustup"; nixpkgs = "rustup"; };
-    cargo-tauri = { arch = "cargo-tauri"; nixpkgs = "cargo-tauri"; };
+    rustup = {
+      arch = "rustup";
+      nixpkgs = "rustup";
+    };
+    cargo-tauri = {
+      arch = "cargo-tauri";
+      nixpkgs = "cargo-tauri";
+    };
   };
 
   # ── Python ─────────────────────────────────────────────────────────────────────────────────
@@ -137,8 +232,15 @@
     # containing every explicitly selected host library. Merely adding `python3Packages.<name>` to
     # `environment.systemPackages` puts files in the system closure but does NOT put their
     # site-packages directory on Python's import path.
-    python = { arch = "python"; nixpkgs = "python3"; pythonInterpreter = true; };
-    uv = { arch = "uv"; nixpkgs = "uv"; };
+    python = {
+      arch = "python";
+      nixpkgs = "python3";
+      pythonInterpreter = true;
+    };
+    uv = {
+      arch = "uv";
+      nixpkgs = "uv";
+    };
   };
 
   # ── Shared Python libraries ────────────────────────────────────────────────────────────────
@@ -147,7 +249,11 @@
   # backend contract: Arch installs the distro package into its system interpreter, while NixOS
   # assembles the selected modules with the selected interpreter through `python.withPackages`.
   pythonLibraries = {
-    pyyaml = { arch = "python-yaml"; nixpkgs = "python3Packages.pyyaml"; pythonModule = true; };
+    pyyaml = {
+      arch = "python-yaml";
+      nixpkgs = "python3Packages.pyyaml";
+      pythonModule = true;
+    };
   };
 
   # ── Editors ─────────────────────────────────────────────────────────────────────────────────
@@ -166,13 +272,26 @@
   # has a display mode at all, so both are catalogued in nixsh's `edit` group, not this one. Only
   # graphical development editors belong in this table.
   editors = {
-    zed = { arch = "zed"; nixpkgs = "zed-editor"; };
+    zed = {
+      arch = "zed";
+      nixpkgs = "zed-editor";
+    };
     # Microsoft's official distribution, deliberately selected because its licence permits the
     # Visual Studio Marketplace and Microsoft-only integrations. It is AUR-only on Arch and
     # unfree in nixpkgs; consumers must enable those package policies explicitly.
-    vscode = { arch = "visual-studio-code-bin"; nixpkgs = "vscode"; aur = true; };
-    gnome-builder = { arch = "gnome-builder"; nixpkgs = "gnome-builder"; };
-    qtcreator = { arch = "qtcreator"; nixpkgs = "qtcreator"; };
+    vscode = {
+      arch = "visual-studio-code-bin";
+      nixpkgs = "vscode";
+      aur = true;
+    };
+    gnome-builder = {
+      arch = "gnome-builder";
+      nixpkgs = "gnome-builder";
+    };
+    qtcreator = {
+      arch = "qtcreator";
+      nixpkgs = "qtcreator";
+    };
     # JetBrains' Community aliases in nixpkgs are a trap: they THROW after the upstream products
     # were unified, so an attribute-existence check can pass while a real system build fails.
     #
@@ -185,8 +304,15 @@
     # final standalone Community Edition, and current PyCharm is one distribution whose core
     # remains free while Pro features are subscription-gated. Use that maintained upstream binary
     # on both platforms: the AUR package downloads it on Arch and nixpkgs exposes it directly.
-    intellij-idea-community-edition = { arch = "intellij-idea-community-edition"; nixpkgs = "jetbrains.idea-oss"; };
-    pycharm = { arch = "pycharm"; nixpkgs = "jetbrains.pycharm"; aur = true; };
+    intellij-idea-community-edition = {
+      arch = "intellij-idea-community-edition";
+      nixpkgs = "jetbrains.idea-oss";
+    };
+    pycharm = {
+      arch = "pycharm";
+      nixpkgs = "jetbrains.pycharm";
+      aur = true;
+    };
   };
 
   # ── git beyond git ──────────────────────────────────────────────────────────────────────────
@@ -195,10 +321,23 @@
   # `lazygit` and `delta` are NOT here, by the editors group's own display-mode test above: neither
   # has a display mode at all, so both are catalogued in nixsh's `git`/`core` groups, not this one.
   gitExtras = {
-    lfs = { arch = "git-lfs"; nixpkgs = "git-lfs"; };
-    filter-repo = { arch = "git-filter-repo"; nixpkgs = "git-filter-repo"; };
-    crypt = { arch = "git-crypt"; nixpkgs = "git-crypt"; };
-    transcrypt = { arch = "transcrypt"; nixpkgs = "transcrypt"; aur = true; };
+    lfs = {
+      arch = "git-lfs";
+      nixpkgs = "git-lfs";
+    };
+    filter-repo = {
+      arch = "git-filter-repo";
+      nixpkgs = "git-filter-repo";
+    };
+    crypt = {
+      arch = "git-crypt";
+      nixpkgs = "git-crypt";
+    };
+    transcrypt = {
+      arch = "transcrypt";
+      nixpkgs = "transcrypt";
+      aur = true;
+    };
     github-desktop = {
       arch = "github-desktop";
       nixpkgs = "github-desktop";
@@ -227,7 +366,10 @@
     # A graphical three-way diff/merge tool -- filed here rather than under `editors` because what
     # you reach for it FOR is `git difftool` / `git mergetool`, the same slot `delta` above fills
     # for reading a diff. It resolves a conflict; it is not where you write code.
-    meld = { arch = "meld"; nixpkgs = "meld"; };
+    meld = {
+      arch = "meld";
+      nixpkgs = "meld";
+    };
   };
 
   # ── Document processing LIBRARIES ───────────────────────────────────────────────────────────
@@ -235,14 +377,23 @@
   # look at them. A PDF you read is office; a PDF you parse is dev, and the same file can be both
   # depending on who opens it.
   documents = {
-    pypdf = { arch = "python-pypdf"; nixpkgs = "python3Packages.pypdf"; pythonModule = true; };
-    pymupdf = { arch = "python-pymupdf"; nixpkgs = "python3Packages.pymupdf"; pythonModule = true; };
+    pypdf = {
+      arch = "python-pypdf";
+      nixpkgs = "python3Packages.pypdf";
+      pythonModule = true;
+    };
+    pymupdf = {
+      arch = "python-pymupdf";
+      nixpkgs = "python3Packages.pymupdf";
+      pythonModule = true;
+    };
     pdfplumber = {
       arch = "python-pdfplumber";
       nixpkgs = "python3Packages.pdfplumber";
       aur = true;
       pythonModule = true;
-      nixpkgsOverride = pkgs:
+      nixpkgsOverride =
+        pkgs:
         pkgs.python3Packages.pdfplumber.override {
           pandas-stubs = pkgs.python3Packages.pandas-stubs.overridePythonAttrs (_: {
             doCheck = false;
@@ -250,15 +401,26 @@
           });
         };
     };
-    extract-msg = { arch = "python-extract-msg"; nixpkgs = "python3Packages.extract-msg"; aur = true; pythonModule = true; };
+    extract-msg = {
+      arch = "python-extract-msg";
+      nixpkgs = "python3Packages.extract-msg";
+      aur = true;
+      pythonModule = true;
+    };
   };
 
   # ── Typst tooling ───────────────────────────────────────────────────────────────────────────
   # The LSP and the formatter, NOT the typst compiler itself -- that renders something a person
   # reads, so it lives in nixoffice. Editor plumbing stays here.
   typst = {
-    tinymist = { arch = "tinymist"; nixpkgs = "tinymist"; };
-    typstyle = { arch = "typstyle"; nixpkgs = "typstyle"; };
+    tinymist = {
+      arch = "tinymist";
+      nixpkgs = "tinymist";
+    };
+    typstyle = {
+      arch = "typstyle";
+      nixpkgs = "typstyle";
+    };
   };
 
   # ── Language servers ──────────────────────────────────────────────────────────────────────
@@ -280,25 +442,41 @@
     # opencode server `nixd`, extensions .nix. THE fleet language -- host files, modules and
     # checks are all nix. AUR-only on Arch (upstream Arch packages no nixd; `nixd` 2.9.2-1,
     # current with nixpkgs' nixd-2.9.2), a top-level derivation on NixOS.
-    nixd = { arch = "nixd"; nixpkgs = "nixd"; aur = true; };
+    nixd = {
+      arch = "nixd";
+      nixpkgs = "nixd";
+      aur = true;
+    };
     # opencode server `rust`, extensions .rs. Needs the `rust-analyzer` command: present on
     # NixOS inside this repo's own stable-toolchain join, an `extra` package of its own on
     # Arch (the `rust` package ships only the proc-macro helper lib, NOT the command -- no
     # file conflict selecting both). The entry is what makes it deterministic on all three
     # hosts rather than a `rustup component add` accident.
-    rust-analyzer = { arch = "rust-analyzer"; nixpkgs = "rust-analyzer"; };
+    rust-analyzer = {
+      arch = "rust-analyzer";
+      nixpkgs = "rust-analyzer";
+    };
     # opencode server `gopls`, extensions .go. The documented requirement is the `go` command
     # (already selected via `languages`), but the server binary itself is declared too rather
     # than left to opencode's own `go install`: deterministic, offline-safe, auditable.
-    gopls = { arch = "gopls"; nixpkgs = "gopls"; };
+    gopls = {
+      arch = "gopls";
+      nixpkgs = "gopls";
+    };
     # opencode server `pyright`, extensions .py/.pyi. The documented requirement is an
     # installed `pyright`; the host provides the command, projects keep their own type-check
     # configuration where it belongs.
-    pyright = { arch = "pyright"; nixpkgs = "pyright"; };
+    pyright = {
+      arch = "pyright";
+      nixpkgs = "pyright";
+    };
     # opencode server `bash`, extensions .sh/.bash/.zsh/.ksh. opencode would auto-install
     # bash-language-server on first use, but the fleet's installers and reconciler scripts ARE
     # shell -- so the server is a first-class host capability, not a lazily fetched one.
-    bash-language-server = { arch = "bash-language-server"; nixpkgs = "bash-language-server"; };
+    bash-language-server = {
+      arch = "bash-language-server";
+      nixpkgs = "bash-language-server";
+    };
   };
 
   # ── Build/dev ergonomics ────────────────────────────────────────────────────────────────────
@@ -307,18 +485,49 @@
       arch = "gcc";
       nixpkgs = "gcc";
     };
-    just = { arch = "just"; nixpkgs = "just"; };
-    mold = { arch = "mold"; nixpkgs = "mold"; };
-    ccache = { arch = "ccache"; nixpkgs = "ccache"; };
-    patchelf = { arch = "patchelf"; nixpkgs = "patchelf"; };
+    just = {
+      arch = "just";
+      nixpkgs = "just";
+    };
+    mold = {
+      arch = "mold";
+      nixpkgs = "mold";
+    };
+    ccache = {
+      arch = "ccache";
+      nixpkgs = "ccache";
+    };
+    patchelf = {
+      arch = "patchelf";
+      nixpkgs = "patchelf";
+    };
     # Arch's cmake package includes cmake-gui. nixpkgs splits that frontend into
     # cmakeWithGui, so select the GUI-enabled derivation to keep the capability
     # identical across platforms.
-    cmake = { arch = "cmake"; nixpkgs = "cmakeWithGui"; };
-    tidy = { arch = "tidy"; nixpkgs = "html-tidy"; };
-    protobuf = { arch = "protobuf"; nixpkgs = "protobuf"; };
-    linuxdeploy-appimage = { arch = "linuxdeploy-appimage"; nixpkgs = "linuxdeploy"; aur = true; };
-    buildah = { arch = "buildah"; nixpkgs = "buildah"; };
-    direnv = { arch = "direnv"; nixpkgs = "direnv"; };
+    cmake = {
+      arch = "cmake";
+      nixpkgs = "cmakeWithGui";
+    };
+    tidy = {
+      arch = "tidy";
+      nixpkgs = "html-tidy";
+    };
+    protobuf = {
+      arch = "protobuf";
+      nixpkgs = "protobuf";
+    };
+    linuxdeploy-appimage = {
+      arch = "linuxdeploy-appimage";
+      nixpkgs = "linuxdeploy";
+      aur = true;
+    };
+    buildah = {
+      arch = "buildah";
+      nixpkgs = "buildah";
+    };
+    direnv = {
+      arch = "direnv";
+      nixpkgs = "direnv";
+    };
   };
 }

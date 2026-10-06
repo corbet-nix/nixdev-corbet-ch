@@ -4,7 +4,9 @@
 # config -- so it gets checked here instead.
 #
 #   nix-instantiate --eval --strict experiments/validate-nixpkgs-names.nix -A missing   # => [ ]
-{ nixpkgs ? <nixpkgs> }:
+{
+  nixpkgs ? <nixpkgs>,
+}:
 let
   pkgs = import nixpkgs { };
   lib = pkgs.lib;
@@ -14,5 +16,7 @@ let
 in
 {
   checked = builtins.length named;
-  missing = map (t: t.nixpkgs) (lib.filter (t: !(lib.hasAttrByPath (lib.splitString "." t.nixpkgs) pkgs)) named);
+  missing = map (t: t.nixpkgs) (
+    lib.filter (t: !(lib.hasAttrByPath (lib.splitString "." t.nixpkgs) pkgs)) named
+  );
 }

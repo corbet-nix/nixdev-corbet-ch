@@ -32,7 +32,13 @@
     };
   };
 
-  outputs = { self, nixpkgs, nixidy, nixk3s }:
+  outputs =
+    {
+      self,
+      nixpkgs,
+      nixidy,
+      nixk3s,
+    }:
     let
       lib = nixpkgs.lib;
 
@@ -91,7 +97,8 @@
       lib.tools = import ./lib/tools.nix { };
       lib.applications = (import ./lib/applications.nix { }).applications;
 
-      checks = forAllSystems (system:
+      checks = forAllSystems (
+        system:
         let
           pkgs = pkgsFor system;
         in
@@ -125,8 +132,9 @@
             values = ./examples/all/values.nix;
             grammar = ./examples/parity/grammar.nix;
           };
-        });
+        }
+      );
 
-      formatter = forAllSystems (system: (pkgsFor system).nixpkgs-fmt);
+      formatter = forAllSystems (system: (pkgsFor system).nixfmt-rfc-style);
     };
 }

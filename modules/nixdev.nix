@@ -25,11 +25,13 @@ let
   # A group's selection is a list of keys into its table. Unknown keys are an ERROR, not a silent
   # no-op: a typo'd tool name that quietly installs nothing is the failure mode this whole module
   # exists to remove.
-  mkGroup = name: table: lib.mkOption {
-    type = lib.types.listOf (lib.types.enum (lib.attrNames table));
-    default = [ ];
-    description = "Which ${name} to install. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
-  };
+  mkGroup =
+    name: table:
+    lib.mkOption {
+      type = lib.types.listOf (lib.types.enum (lib.attrNames table));
+      default = [ ];
+      description = "Which ${name} to install. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
+    };
 
   selected = lib.flatten [
     (map (k: tools.providers.${k}) cfg.cloud.providers)
@@ -120,7 +122,8 @@ in
     nixdev.want = selected;
     nixdev.archPackages = lib.unique (map (t: t.arch) (lib.filter (t: !(t.aur or false)) selected));
     nixdev.aurPackages = lib.unique (map (t: t.arch) (lib.filter (t: t.aur or false) selected));
-    nixdev.unavailableOnNixos =
-      lib.unique (map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected));
+    nixdev.unavailableOnNixos = lib.unique (
+      map (t: t.arch) (lib.filter (t: t.nixpkgs == null) selected)
+    );
   };
 }

@@ -4,7 +4,9 @@
 # the system closure as a separate package but absent from the interpreter's import path.
 #
 #   nix-build --no-out-link experiments/validate-python-environment.nix
-{ nixpkgs ? <nixpkgs> }:
+{
+  nixpkgs ? <nixpkgs>,
+}:
 let
   pkgs = import nixpkgs { };
   evaluated = import "${nixpkgs}/nixos/lib/eval-config.nix" {
@@ -18,10 +20,14 @@ let
       }
     ];
   };
-  pythonEnvironment = pkgs.lib.findFirst
-    (package: pkgs.lib.hasPrefix "python" (package.name or "") && pkgs.lib.hasSuffix "-env" (package.name or ""))
-    (throw "nixdev did not assemble a Python environment")
-    evaluated.config.environment.systemPackages;
+  pythonEnvironment =
+    pkgs.lib.findFirst
+      (
+        package:
+        pkgs.lib.hasPrefix "python" (package.name or "") && pkgs.lib.hasSuffix "-env" (package.name or "")
+      )
+      (throw "nixdev did not assemble a Python environment")
+      evaluated.config.environment.systemPackages;
 in
 pkgs.runCommand "nixdev-python-environment-check" { } ''
   ${pythonEnvironment}/bin/python3 -c 'import yaml; assert yaml.__version__'
