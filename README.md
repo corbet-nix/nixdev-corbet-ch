@@ -29,6 +29,33 @@ the groups have genuinely different audiences: a laptop wants languages and git 
 hub might want Kubernetes clients and nothing else, and an edge VPS should not import this module
 at all.
 
+## Tiers
+
+Selecting groups one by one is the precise form; a tier is the short form. `lib/tiers.nix` splits
+the catalogue into named, fixed sets, and `nixdev.tiers` selects them as a whole:
+
+```nix
+nixdev.tiers = [ "toolchains" ];              # what a CI runner calls by name
+nixdev.rust = [ "stable-toolchain" ];         # the rust floor stays a per-host choice
+nixdev.build = [ "mold" ];                    # single keys on top are merged, once each
+```
+
+| Tier | Contents |
+|---|---|
+| `toolchains` | python, uv; go, node, bun, deno; gcc, just, cmake, patchelf: what building software takes (a CI runner takes this and nothing else) |
+| `native-build` | mold, ccache, protobuf, tidy, buildah, linuxdeploy-appimage, cargo-tauri |
+| `web` | pnpm, yarn, npm-check-updates |
+| `lsp` | language servers, typst tooling |
+| `python-libs` | PyYAML and the document parsers |
+| `gui` | graphical IDEs, GUI Git clients |
+| `cloud` | provider CLIs, opentofu, terragrunt, s3cmd, axiom |
+| `kubernetes` | k9s, kubectx, helm, helmfile, kind, minikube (its `kubectl` shim: not for hosts whose operator kubectl must win) |
+| `optional` | catalogued, selected by no host today |
+
+A tier is a shorthand, not a default: nothing is installed unless a host names the tier, and the
+tiers partition the catalogue (`checks/tiers.nix` fails if a tool is in no tier or in two). The
+rust floors (`stable-toolchain`, `rustup`) are exclusive host choices and belong to no tier.
+
 ## What it explicitly does not own
 
 - **Editor configuration.** How an editor is configured belongs to nixarch's home/dev.nix or a
@@ -44,9 +71,12 @@ at all.
   are assembled into the selected interpreter rather than merely placed beside it in the closure.
 - **Build orchestration.** A host that has `just` does not hereby declare how to use it; that is
   a Justfile's concern.
-- **Git configuration and workflows.** nixdev installs git binaries (git-lfs, git-filter-repo,
-  git-crypt) but git settings belong to nixarch or a user's config. `lazygit` and `delta` are
-  catalogued by nixsh instead, by the same terminal-native test as the editors above.
+- **Git configuration and workflows.** nixdev installs only graphical git clients; git settings
+  belong to nixarch or a user's config. Every terminal git tool (`lazygit`, `delta`, `git-lfs`,
+  `git-filter-repo`, `git-crypt`, `transcrypt`) is catalogued by nixsh, by the same terminal-native
+  test as the editors above.
+- **Shell furniture.** `direnv`, jq/yq, terminal editors: whatever any host with a person or an
+  agent on it needs belongs to nixsh. nixdev is what building software takes.
 - **Document processing libraries versus document rendering.** On purpose: `pypdf` and `pdfplumber`
   are libraries you script with, so they live here. `typst` (a typesetter whose output you read)
   lives in nixoffice. The difference is consumption: does a person look at it or only a program?
@@ -63,6 +93,7 @@ at all.
 | `flake.nix` | Flake entry point: `nixosModules.default` (NixOS install), `systemManagerModules.default` (Arch publish), `nixidyModules.default` (the cluster plane), and `nixdev.nix` (the module itself). |
 | `modules/` | Platform backends: `nixos.nix` and `arch.nix`, plus `cluster.nix`. |
 | `lib/tools.nix` | The tool catalogue: one entry per selectable tool, with platform-specific package names. |
+| `lib/tiers.nix` | The tier catalogue: named, fixed sets of those tools (a partition), plus the exclusive rust floors. |
 | `lib/applications.nix` | The cluster catalogue: one entry per tool that runs in the cluster — what the software IS, everywhere. |
 | `examples/` | `all/values.nix` declares every term the cluster module has; `parity/grammar.nix` is the same two workloads written by hand in the grammar underneath. |
 | `checks/` | What the cluster module resolves and refuses, what its manifests say, and that both trees are the same bytes. |

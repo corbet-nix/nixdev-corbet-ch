@@ -320,24 +320,10 @@
   #
   # `lazygit` and `delta` are NOT here, by the editors group's own display-mode test above: neither
   # has a display mode at all, so both are catalogued in nixsh's `git`/`core` groups, not this one.
+  # The same test moved git-lfs, git-filter-repo, git-crypt and transcrypt to nixsh's `git` group:
+  # they are terminal tools (a rescue shell needs them as much as a workstation), so only the
+  # graphical clients remain here.
   gitExtras = {
-    lfs = {
-      arch = "git-lfs";
-      nixpkgs = "git-lfs";
-    };
-    filter-repo = {
-      arch = "git-filter-repo";
-      nixpkgs = "git-filter-repo";
-    };
-    crypt = {
-      arch = "git-crypt";
-      nixpkgs = "git-crypt";
-    };
-    transcrypt = {
-      arch = "transcrypt";
-      nixpkgs = "transcrypt";
-      aur = true;
-    };
     github-desktop = {
       arch = "github-desktop";
       nixpkgs = "github-desktop";
@@ -524,10 +510,6 @@
     buildah = {
       arch = "buildah";
       nixpkgs = "buildah";
-    };
-    direnv = {
-      arch = "direnv";
-      nixpkgs = "direnv";
     };
   };
 }

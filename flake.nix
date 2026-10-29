@@ -103,6 +103,10 @@
           pkgs = pkgsFor system;
         in
         {
+          # The tier catalogue is a true partition of the tool catalogue, and a tier resolves to
+          # exactly its tools, merged once with a host's own keys.
+          tiers = import ./checks/tiers.nix { inherit pkgs lib; };
+
           # The cluster module's own resolution and every guard it makes, in BOTH directions: an
           # empty surface renders nothing, a declared one resolves, and each refusal gets a
           # declaration that must be refused.

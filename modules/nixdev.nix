@@ -15,12 +15,14 @@
 # NOT A LUMPED TOGGLE. There is deliberately no `nixdev.enable = true` that pulls the lot. A host
 # selects per group, because the groups have genuinely different audiences: a laptop wants
 # languages and git extras, a build hub might want kubernetes clients and nothing else, and an edge
-# VPS should not import this module at all.
+# VPS should not import this module at all. `nixdev.tiers` (lib/tiers.nix) is the short form: it
+# names a fixed set of tools, and is still an explicit selection by the host.
 #
 { config, lib, ... }:
 let
   cfg = config.nixdev;
   tools = import ../lib/tools.nix { };
+  tierCatalogue = import ../lib/tiers.nix;
 
   # A group's selection is a list of keys into its table. Unknown keys are an ERROR, not a silent
   # no-op: a typo'd tool name that quietly installs nothing is the failure mode this whole module
@@ -33,26 +35,50 @@ let
       description = "Which ${name} to install. Available: ${lib.concatStringsSep ", " (lib.attrNames table)}.";
     };
 
-  selected = lib.flatten [
-    (map (k: tools.providers.${k}) cfg.cloud.providers)
-    (map (k: tools.iac.${k}) cfg.cloud.iac)
-    (map (k: tools.kubernetes.${k}) cfg.kubernetes)
-    (map (k: tools.storage.${k}) cfg.storage)
-    (map (k: tools.observability.${k}) cfg.observability)
-    (map (k: tools.languages.${k}) cfg.languages)
-    (map (k: tools.rust.${k}) cfg.rust)
-    (map (k: tools.python.${k}) cfg.python)
-    (map (k: tools.pythonLibraries.${k}) cfg.pythonLibraries)
-    (map (k: tools.gitExtras.${k}) cfg.gitExtras)
-    (map (k: tools.build.${k}) cfg.build)
-    (map (k: tools.documents.${k}) cfg.documents)
-    (map (k: tools.typst.${k}) cfg.typst)
-    (map (k: tools.lsp.${k}) cfg.lsp)
-    (map (k: tools.editors.${k}) cfg.editors)
-  ];
+  # Per table of lib/tools.nix, the keys the host selected itself.
+  hostSelection = {
+    providers = cfg.cloud.providers;
+    iac = cfg.cloud.iac;
+    kubernetes = cfg.kubernetes;
+    storage = cfg.storage;
+    observability = cfg.observability;
+    languages = cfg.languages;
+    rust = cfg.rust;
+    python = cfg.python;
+    pythonLibraries = cfg.pythonLibraries;
+    gitExtras = cfg.gitExtras;
+    build = cfg.build;
+    documents = cfg.documents;
+    typst = cfg.typst;
+    lsp = cfg.lsp;
+    editors = cfg.editors;
+  };
+
+  # The host's own keys plus those of its selected tiers, once each: a key named both directly and
+  # through a tier must not install (or count as a Python interpreter) twice.
+  keysOf =
+    group:
+    lib.unique (
+      hostSelection.${group}
+      ++ lib.concatMap (tier: tierCatalogue.tiers.${tier}.${group} or [ ]) cfg.tiers
+    );
+
+  selected = lib.flatten (
+    map (group: map (k: tools.${group}.${k}) (keysOf group)) (lib.attrNames hostSelection)
+  );
 in
 {
   options.nixdev = {
+    tiers = lib.mkOption {
+      type = lib.types.listOf (lib.types.enum (lib.attrNames tierCatalogue.tiers));
+      default = [ ];
+      description = ''
+        Named sets of tools (lib/tiers.nix) selected as a whole. A tier is a shorthand for its
+        per-group selections: the keys are merged with the groups below, and a host may still add
+        single keys on top. Available: ${lib.concatStringsSep ", " (lib.attrNames tierCatalogue.tiers)}.
+      '';
+    };
+
     cloud.providers = mkGroup "cloud provider CLIs" tools.providers;
     cloud.iac = mkGroup "infrastructure-as-code tools" tools.iac;
     kubernetes = mkGroup "Kubernetes client tools" tools.kubernetes;
