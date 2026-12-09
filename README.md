@@ -1,153 +1,361 @@
 # nixdev
 
-A small NixOS flake module that declares operator tooling — cloud CLIs, infrastructure-as-code
-tools, Kubernetes clients, language toolchains, Python tooling, and build utilities — per host, replacing the
-manual installation of hundreds of packages with per-group declarations that resolve to the right
-package name on each platform.
+A Nix module that declares an operator's tooling — cloud CLIs, infrastructure-as-code tools,
+Kubernetes clients, language toolchains, Python tooling, editors and build utilities — per host,
+and resolves each selection to the right package name on each platform. It also declares the
+developer tools that run in a Kubernetes cluster rather than on a workstation.
 
-The problem this solves: a real workstation's "dev tools" set grows invisibly, installed by hand
-whenever a tool is needed. On the machine this module was extracted from, 460 packages were
-explicitly installed against roughly 30 declared groups. This module is how that gap closes: you
-declare *which groups* you want (cloud providers, Kubernetes clients, Python tooling), and the
-resolution to actual package names — and the decision of what comes from where (nixpkgs vs AUR,
-or where no nixpkgs equivalent exists) — becomes auditable and portable.
+It is one repository in a family of small, independently usable Nix modules, each owning one
+concern of a fleet. nixdev owns the developer's toolbox; the shell, database, cloud-mount and
+office concerns live in sibling repositories (see [Related repositories](#related-repositories)).
 
-## What nixdev is
+## What the module does
 
-A platform-neutral NixOS module that owns one concern: declaring *which* operator tools a host
-needs, grouped by use case, and resolving each group to package names. It exists in three forms:
+A host selects tool *groups* or whole *tiers* by name. The module resolves those selections
+through `lib/tools.nix` into a platform-neutral list, and a backend installs or publishes them:
 
-- `nixdev.nix`: the declarative policy, selection logic, and the single source of truth for
-  per-platform package name mapping (via `lib/tools.nix`).
-- `modules/nixos.nix`: the NixOS backend, which installs via `environment.systemPackages`.
-- `modules/arch.nix`: the Arch / system-manager backend, which publishes `nixdev.archPackages`
-  and `nixdev.aurPackages` for the host's own pacman reconciler to consume (because on Arch,
-  this module has no installer of its own).
+- `modules/nixdev.nix` is the platform-neutral policy: it declares the options and computes the
+  resolved selection. It installs nothing.
+- `modules/nixos.nix` is the NixOS backend. It installs the selected packages through
+  `environment.systemPackages` and assembles selected Python libraries into the selected
+  interpreter with `python.withPackages`.
+- `modules/arch.nix` is the Arch / system-manager backend. It installs nothing; it publishes
+  `nixdev.archPackages` and `nixdev.aurPackages` for the host's own pacman reconciler to consume.
 
-Every tool is named explicitly by the operator, never defaulted. A host selects per group because
-the groups have genuinely different audiences: a laptop wants languages and git extras, a build
-hub might want Kubernetes clients and nothing else, and an edge VPS should not import this module
-at all.
+Nothing is installed unless a host names it. There is deliberately no `nixdev.enable` toggle that
+pulls in the whole catalogue.
+
+## Flake outputs
+
+| Output | Value |
+|---|---|
+| `nixosModules.nixdev` | `./modules/nixdev.nix` — the policy module only, installing nothing |
+| `nixosModules.default`, `nixosModules.install` | `./modules/nixos.nix` — policy plus the NixOS installer |
+| `systemManagerModules.nixdev`, `systemManagerModules.default` | `./modules/arch.nix` — policy plus the Arch package lists |
+| `nixidyModules.nixdev`, `nixidyModules.default` | the cluster module, built with `nixk3s.lib.mkConsumerModule` from `lib/applications.nix` |
+| `lib.tools` | the tool catalogue (`lib/tools.nix`) |
+| `lib.applications` | the cluster catalogue (`lib/applications.nix`, its `applications` attribute) |
+| `checks.x86_64-linux.{tiers,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
+| `formatter.x86_64-linux` | `nixfmt-rfc-style` |
+
+Checks and the formatter are provided for `x86_64-linux` only. The NixOS and system-manager
+module outputs are plain file paths, so they take `pkgs`, `config` and `lib` from whichever
+evaluation composes them. The `nixidyModules` output is built at evaluation time from the
+`nixk3s` consumer-module factory, and the flake's `nixpkgs`, `nixidy` and `nixk3s` inputs are
+otherwise used by the checks.
+
+## Options
+
+All options live under `nixdev` and are declared in `modules/nixdev.nix`. Every selectable group
+is a `listOf (enum <that group's keys>)` with default `[ ]`; an unknown key is an evaluation
+error rather than a silent no-op.
+
+### Selectable options
+
+| Option | Type | Default | Purpose | Accepted keys |
+|---|---|---|---|---|
+| `nixdev.tiers` | `listOf (enum tier names)` | `[ ]` | Named sets of tools selected as a whole (see [Tiers](#tiers)) | `toolchains`, `native-build`, `web`, `lsp`, `python-libs`, `gui`, `cloud`, `kubernetes`, `optional` |
+| `nixdev.cloud.providers` | `listOf (enum …)` | `[ ]` | Cloud provider CLIs | `gcp`, `aws`, `azure`, `cloudflare`, `hetzner`, `digitalocean`, `vultr`, `scaleway` |
+| `nixdev.cloud.iac` | `listOf (enum …)` | `[ ]` | Infrastructure-as-code tools | `opentofu`, `terragrunt`, `packer` |
+| `nixdev.kubernetes` | `listOf (enum …)` | `[ ]` | Kubernetes client tools | `k9s`, `kubectx`, `helm`, `helmfile`, `minikube`, `kind` |
+| `nixdev.storage` | `listOf (enum …)` | `[ ]` | Remote object-storage clients | `s3cmd` |
+| `nixdev.observability` | `listOf (enum …)` | `[ ]` | Observability / log-analytics CLIs | `axiom` |
+| `nixdev.languages` | `listOf (enum …)` | `[ ]` | Language toolchains and Node package managers | `go`, `deno`, `bun`, `node`, `pnpm`, `yarn`, `npm-check-updates` |
+| `nixdev.rust` | `listOf (enum …)` | `[ ]` | Rust tooling; `stable-toolchain` and `rustup` are mutually exclusive host floors | `stable-toolchain`, `rustup`, `cargo-tauri` |
+| `nixdev.python` | `listOf (enum …)` | `[ ]` | Python interpreter and `uv` | `python`, `uv` |
+| `nixdev.pythonLibraries` | `listOf (enum …)` | `[ ]` | Host-level Python libraries, assembled into the selected interpreter on NixOS | `pyyaml` |
+| `nixdev.gitExtras` | `listOf (enum …)` | `[ ]` | Graphical git tooling | `github-desktop`, `meld` |
+| `nixdev.build` | `listOf (enum …)` | `[ ]` | Build and development ergonomics | `gcc`, `just`, `mold`, `ccache`, `patchelf`, `cmake`, `tidy`, `protobuf`, `linuxdeploy-appimage`, `buildah` |
+| `nixdev.documents` | `listOf (enum …)` | `[ ]` | Document-processing Python libraries | `pypdf`, `pymupdf`, `pdfplumber`, `extract-msg` |
+| `nixdev.typst` | `listOf (enum …)` | `[ ]` | Typst editor tooling (LSP, formatter) | `tinymist`, `typstyle` |
+| `nixdev.lsp` | `listOf (enum …)` | `[ ]` | Language servers for the opencode LSP plane | `nixd`, `rust-analyzer`, `gopls`, `pyright`, `bash-language-server` |
+| `nixdev.editors` | `listOf (enum …)` | `[ ]` | Graphical development editors | `zed`, `vscode`, `gnome-builder`, `qtcreator`, `intellij-idea-community-edition`, `pycharm` |
+
+### Computed options
+
+These are read-only and derived from the selections above.
+
+| Option | Type | Default | Purpose |
+|---|---|---|---|
+| `nixdev.want` | `listOf attrs` | computed; `readOnly = true`, `internal = true` | Resolved catalogue entries; the contract a platform backend consumes |
+| `nixdev.archPackages` | `listOf str` | computed `readOnly` | Selected tools as pacman package names, excluding AUR-only entries |
+| `nixdev.aurPackages` | `listOf str` | computed `readOnly` | Selected tools that are AUR-only on Arch |
+| `nixdev.unavailableOnNixos` | `listOf str` | computed `readOnly` | Selected tools with no nixpkgs equivalent (surfaced rather than dropped) |
+
+On NixOS, selecting any `pythonLibraries` or `documents` entry requires exactly one interpreter
+(chosen through `nixdev.python = [ "python" ];`); otherwise an assertion fails. Selecting
+`stable-toolchain` and `rustup` together is not prevented by an assertion, but both provide the
+same command names and are intended as mutually exclusive host choices.
+
+## Tool catalogue
+
+`lib/tools.nix` holds one entry per selectable key. `arch` is the pacman package name; `nixpkgs` is
+the attribute path under a nixpkgs instance, or `null` where no equivalent exists. "AUR" marks
+entries with `aur = true`, which are published through `nixdev.aurPackages` rather than
+`nixdev.archPackages`.
+
+| Group | Key | Arch | nixpkgs | Notes |
+|---|---|---|---|---|
+| `providers` | `gcp` | `google-cloud-cli` | `google-cloud-sdk` | AUR |
+| `providers` | `aws` | `aws-cli-v2` | `awscli2` | |
+| `providers` | `azure` | `azure-cli` | `azure-cli` | |
+| `providers` | `cloudflare` | `wrangler` | `wrangler` | |
+| `providers` | `hetzner` | `hcloud` | `hcloud` | |
+| `providers` | `digitalocean` | `doctl` | `doctl` | |
+| `providers` | `vultr` | `vultr-cli` | `vultr-cli` | |
+| `providers` | `scaleway` | `scaleway-cli` | `scaleway-cli` | |
+| `iac` | `opentofu` | `opentofu` | `opentofu` | |
+| `iac` | `terragrunt` | `terragrunt` | `terragrunt` | |
+| `iac` | `packer` | `packer` | `packer` | |
+| `kubernetes` | `k9s` | `k9s` | `k9s` | |
+| `kubernetes` | `kubectx` | `kubectx` | `kubectx` | |
+| `kubernetes` | `helm` | `helm` | `kubernetes-helm` | |
+| `kubernetes` | `helmfile` | `helmfile` | `helmfile` | |
+| `kubernetes` | `minikube` | `minikube` | `minikube` | ships a `kubectl` shim |
+| `kubernetes` | `kind` | `kind-bin` | `kind` | AUR |
+| `storage` | `s3cmd` | `s3cmd` | `s3cmd` | |
+| `observability` | `axiom` | `axiom-bin` | — | AUR; no nixpkgs equivalent |
+| `languages` | `go` | `go` | `go` | |
+| `languages` | `deno` | `deno` | `deno` | |
+| `languages` | `bun` | `bun` | `bun` | |
+| `languages` | `node` | `nodejs` | `nodejs` | |
+| `languages` | `pnpm` | `pnpm` | `pnpm` | |
+| `languages` | `yarn` | `yarn` | `yarn` | |
+| `languages` | `npm-check-updates` | `npm-check-updates` | `npm-check-updates` | |
+| `rust` | `stable-toolchain` | `rust` | `rustc` | NixOS override joins rustc, cargo, rustfmt, clippy, rust-analyzer |
+| `rust` | `rustup` | `rustup` | `rustup` | |
+| `rust` | `cargo-tauri` | `cargo-tauri` | `cargo-tauri` | |
+| `python` | `python` | `python` | `python3` | Python interpreter |
+| `python` | `uv` | `uv` | `uv` | |
+| `pythonLibraries` | `pyyaml` | `python-yaml` | `python3Packages.pyyaml` | Python module |
+| `editors` | `zed` | `zed` | `zed-editor` | |
+| `editors` | `vscode` | `visual-studio-code-bin` | `vscode` | AUR; unfree in nixpkgs |
+| `editors` | `gnome-builder` | `gnome-builder` | `gnome-builder` | |
+| `editors` | `qtcreator` | `qtcreator` | `qtcreator` | |
+| `editors` | `intellij-idea-community-edition` | `intellij-idea-community-edition` | `jetbrains.idea-oss` | |
+| `editors` | `pycharm` | `pycharm` | `jetbrains.pycharm` | AUR |
+| `gitExtras` | `github-desktop` | `github-desktop` | `github-desktop` | NixOS `.desktop` entry corrected |
+| `gitExtras` | `meld` | `meld` | `meld` | |
+| `documents` | `pypdf` | `python-pypdf` | `python3Packages.pypdf` | Python module |
+| `documents` | `pymupdf` | `python-pymupdf` | `python3Packages.pymupdf` | Python module |
+| `documents` | `pdfplumber` | `python-pdfplumber` | `python3Packages.pdfplumber` | Python module; AUR; NixOS override |
+| `documents` | `extract-msg` | `python-extract-msg` | `python3Packages.extract-msg` | Python module; AUR |
+| `typst` | `tinymist` | `tinymist` | `tinymist` | |
+| `typst` | `typstyle` | `typstyle` | `typstyle` | |
+| `lsp` | `nixd` | `nixd` | `nixd` | AUR |
+| `lsp` | `rust-analyzer` | `rust-analyzer` | `rust-analyzer` | |
+| `lsp` | `gopls` | `gopls` | `gopls` | |
+| `lsp` | `pyright` | `pyright` | `pyright` | |
+| `lsp` | `bash-language-server` | `bash-language-server` | `bash-language-server` | |
+| `build` | `gcc` | `gcc` | `gcc` | |
+| `build` | `just` | `just` | `just` | |
+| `build` | `mold` | `mold` | `mold` | |
+| `build` | `ccache` | `ccache` | `ccache` | |
+| `build` | `patchelf` | `patchelf` | `patchelf` | |
+| `build` | `cmake` | `cmake` | `cmakeWithGui` | |
+| `build` | `tidy` | `tidy` | `html-tidy` | |
+| `build` | `protobuf` | `protobuf` | `protobuf` | |
+| `build` | `linuxdeploy-appimage` | `linuxdeploy-appimage` | `linuxdeploy` | AUR |
+| `build` | `buildah` | `buildah` | `buildah` | |
 
 ## Tiers
 
-Selecting groups one by one is the precise form; a tier is the short form. `lib/tiers.nix` splits
-the catalogue into named, fixed sets, and `nixdev.tiers` selects them as a whole:
+`lib/tiers.nix` defines named, fixed sets of tool keys. A tier is a shorthand for per-group
+selections: the keys are merged with the options above and de-duplicated, and a host may add
+single keys on top. Nothing is installed unless the host names a tier or a key.
+
+| Tier | Groups and keys |
+|---|---|
+| `toolchains` | `python`: `python`, `uv`; `languages`: `go`, `node`, `bun`, `deno`; `build`: `gcc`, `just`, `cmake`, `patchelf` |
+| `native-build` | `build`: `mold`, `ccache`, `protobuf`, `tidy`, `buildah`, `linuxdeploy-appimage`; `rust`: `cargo-tauri` |
+| `web` | `languages`: `pnpm`, `yarn`, `npm-check-updates` |
+| `lsp` | `lsp`: `nixd`, `rust-analyzer`, `gopls`, `pyright`, `bash-language-server`; `typst`: `tinymist`, `typstyle` |
+| `python-libs` | `pythonLibraries`: `pyyaml`; `documents`: `pypdf`, `pymupdf`, `pdfplumber`, `extract-msg` |
+| `gui` | `editors`: `zed`, `vscode`, `gnome-builder`, `qtcreator`, `pycharm`; `gitExtras`: `github-desktop`, `meld` |
+| `cloud` | `providers`: all eight; `iac`: `opentofu`, `terragrunt`; `storage`: `s3cmd`; `observability`: `axiom` |
+| `kubernetes` | `kubernetes`: `k9s`, `kubectx`, `helm`, `helmfile`, `kind`, `minikube` |
+| `optional` | `iac`: `packer`; `editors`: `intellij-idea-community-edition` |
+
+Every tool key belongs to exactly one tier, except the exclusive Rust floors `stable-toolchain` and
+`rustup`, which belong to no tier and are chosen directly through `nixdev.rust`. `checks/tiers`
+enforces that partition.
+
+## Usage
+
+### NixOS
 
 ```nix
-nixdev.tiers = [ "toolchains" ];              # what a CI runner calls by name
-nixdev.rust = [ "stable-toolchain" ];         # the rust floor stays a per-host choice
-nixdev.build = [ "mold" ];                    # single keys on top are merged, once each
+{
+  inputs.nixdev.url = "git+https://example.org/nixdev.git";
+
+  outputs = { self, nixpkgs, nixdev, ... }: {
+    nixosConfigurations.host-a = nixpkgs.lib.nixosSystem {
+      system = "x86_64-linux";
+      modules = [
+        nixdev.nixosModules.default
+        {
+          nixdev.tiers = [ "toolchains" "cloud" ];
+          nixdev.rust = [ "stable-toolchain" ];
+          nixdev.python = [ "python" ];
+          nixdev.pythonLibraries = [ "pyyaml" ];
+        }
+      ];
+    };
+  };
+}
 ```
 
-| Tier | Contents |
-|---|---|
-| `toolchains` | python, uv; go, node, bun, deno; gcc, just, cmake, patchelf: what building software takes (a CI runner takes this and nothing else) |
-| `native-build` | mold, ccache, protobuf, tidy, buildah, linuxdeploy-appimage, cargo-tauri |
-| `web` | pnpm, yarn, npm-check-updates |
-| `lsp` | language servers, typst tooling |
-| `python-libs` | PyYAML and the document parsers |
-| `gui` | graphical IDEs, GUI Git clients |
-| `cloud` | provider CLIs, opentofu, terragrunt, s3cmd, axiom |
-| `kubernetes` | k9s, kubectx, helm, helmfile, kind, minikube (its `kubectl` shim: not for hosts whose operator kubectl must win) |
-| `optional` | catalogued, selected by no host today |
+Import `nixosModules.nixdev` instead of `nixosModules.default` to obtain only the resolved lists
+and wire installation yourself.
 
-A tier is a shorthand, not a default: nothing is installed unless a host names the tier, and the
-tiers partition the catalogue (`checks/tiers.nix` fails if a tool is in no tier or in two). The
-rust floors (`stable-toolchain`, `rustup`) are exclusive host choices and belong to no tier.
+### Arch / system-manager
 
-## What it explicitly does not own
+`systemManagerModules.default` publishes the lists; the host's reconciler installs them.
 
-- **Editor configuration.** How an editor is configured belongs to nixarch's home/dev.nix or a
-  user's dotfiles, not here. Terminal-native editors (neovim and helix) are catalogued by nixsh;
-  nixdev names graphical development editors only.
-- **Language toolchain configuration.** This module offers
-  `nixdev.rust = [ "stable-toolchain" ];` (rustc, Cargo, rustfmt, Clippy, and rust-analyzer) or
-  `nixdev.rust = [ "rustup" ];` as mutually exclusive host floors, plus
-  `nixdev.python = [ "python" "uv" ];`. Per-project Rust versions, Python dependencies, virtual
-  environments, Python versions, and Python CLI tools belong to each project's own build files
-  and `uv.lock`, not to a host-level declaration. The narrow `nixdev.pythonLibraries` catalogue is
-  for explicitly approved cross-repository scripting capabilities such as PyYAML; on NixOS these
-  are assembled into the selected interpreter rather than merely placed beside it in the closure.
-- **Build orchestration.** A host that has `just` does not hereby declare how to use it; that is
-  a Justfile's concern.
-- **Git configuration and workflows.** nixdev installs only graphical git clients; git settings
-  belong to nixarch or a user's config. Every terminal git tool (`lazygit`, `delta`, `git-lfs`,
-  `git-filter-repo`, `git-crypt`, `transcrypt`) is catalogued by nixsh, by the same terminal-native
-  test as the editors above.
-- **Shell furniture.** `direnv`, jq/yq, terminal editors: whatever any host with a person or an
-  agent on it needs belongs to nixsh. nixdev is what building software takes.
-- **Document processing libraries versus document rendering.** On purpose: `pypdf` and `pdfplumber`
-  are libraries you script with, so they live here. `typst` (a typesetter whose output you read)
-  lives in nixoffice. The difference is consumption: does a person look at it or only a program?
-- **Database tooling of any kind.** Wire-protocol shells, multi-engine command lines and the
-  inspectors that open a database file on disk all belong to
-  [nixdb](https://github.com/corbet-nix/nixdb-corbet-ch), the repository whose subject is
-  databases. "A developer uses it" is not the test — by that test this catalogue would swallow half
-  the machine.
+```nix
+{
+  modules = [
+    nixdev.systemManagerModules.default
+    {
+      nixdev.tiers = [ "toolchains" ];
+      # Name of the consuming module's package options; connect your own reconciler here.
+      nixarch.packages.pacman = config.nixdev.archPackages;
+      nixarch.packages.aur = config.nixdev.aurPackages;
+    }
+  ];
+}
+```
 
-## Repository layout
+### Cluster (nixidy)
 
-| Path | Purpose |
-|---|---|
-| `flake.nix` | Flake entry point: `nixosModules.default` (NixOS install), `systemManagerModules.default` (Arch publish), `nixidyModules.default` (the cluster plane), and `nixdev.nix` (the module itself). |
-| `modules/` | Platform backends: `nixos.nix` and `arch.nix`, plus `cluster.nix`. |
-| `lib/tools.nix` | The tool catalogue: one entry per selectable tool, with platform-specific package names. |
-| `lib/tiers.nix` | The tier catalogue: named, fixed sets of those tools (a partition), plus the exclusive rust floors. |
-| `lib/applications.nix` | The cluster catalogue: one entry per tool that runs in the cluster — what the software IS, everywhere. |
-| `examples/` | `all/values.nix` declares every term the cluster module has; `parity/grammar.nix` is the same two workloads written by hand in the grammar underneath. |
-| `checks/` | What the cluster module resolves and refuses, what its manifests say, and that both trees are the same bytes. |
+The cluster module is used with the app grammar from `nixk3s`:
+
+```nix
+nixidy.lib.mkEnv {
+  inherit pkgs;
+  modules = [
+    nixk3s.nixidyModules.apps
+    nixdev.nixidyModules.default
+    {
+      nixidy.target.repository = "https://example.org/example-org/example-gitops.git";
+      nixidy.target.branch = "main";
+
+      nixdev.clusterPlatform = {
+        namespace = "example-devtools";
+        project = "example-swe";
+      };
+
+      nixdev.applications.example-snippets = {
+        app = "bytestash";
+        version = "0.0.0";
+        createNamespace = true;
+        exposure = "nb";
+        slot = 40;
+        scaling = "scale-to-zero";
+        wake = "keda";
+        state.data.hostPath = "/srv/example/state/snippets";
+        credentials.secret = "example-snippets-env";
+        credentials.keys.JWT_SECRET = "jwt-signing-key";
+        probes.startup.failureThreshold = 60;
+        resources.cpuLimit = "500m";
+      };
+    }
+  ];
+}
+```
 
 ## The cluster plane
 
-The developer's tools that run in the cluster rather than on a desk are declared with
-`nixdev.applications.<name>`, and this module renders no Kubernetes object of its own: it defines
-into the app grammar published by
-[nixk3s](https://github.com/corbet-nix/nixk3s-corbet-ch), which owns Applications, Namespaces,
-Deployments and Services. Import that grammar alongside this module.
+`lib/applications.nix` catalogues the developer tools that run in the cluster. It currently holds
+two entries: `bytestash` (a snippet manager that writes one SQLite directory) and `cyberchef` (a
+static data-transform workbench that writes nothing). Each entry records what is true of the
+software everywhere: image, ports, state directory paths, environment, probe endpoints and
+budgets, credential variable names, and the hardening classes it tolerates.
 
-What this repository adds is the half the grammar cannot know — what these particular tools ARE —
-and four fields are split down the middle rather than assigned to a side:
+The declaration vocabulary and every guard come from the `nixk3s` consumer module
+(`nixk3s.lib.mkConsumerModule`), not from this repository. This repository supplies the catalogue.
+The terms exercised in `examples/` and `checks/` are:
 
-| Field | `lib/applications.nix` knows | A declaration supplies |
+| Term | Meaning | Observed values / default |
 |---|---|---|
-| `state` | WHERE inside the container a directory lives | WHAT BACKS IT — a claim or a node path |
-| `probes` | WHICH probes the software warrants, what they ask for, how fast it answers | THIS cluster's patience budget |
-| `credentials` | WHICH ENVIRONMENT VARIABLES carry secret material | WHICH SECRET delivers them, and under which keys |
-| `hardening` | what the software TOLERATES, as classes | whether to STAMP those classes on the pod (`harden`) |
+| `nixdev.clusterPlatform.namespace` | Namespace shared by the declarations | string |
+| `nixdev.clusterPlatform.project` | nixidy project name | string |
+| `nixdev.applications.<name>.app` | Catalogue entry to render | `bytestash`, `cyberchef` |
+| `nixdev.applications.<name>.version` | Version used as the image tag; required | string |
+| `nixdev.applications.<name>.image` | Full image reference; overrides the tag | string |
+| `nixdev.applications.<name>.createNamespace` | Create the shared namespace; at most one workload may | boolean, default `false` |
+| `nixdev.applications.<name>.exposure` | Cluster exposure mode | e.g. `nb`, `public` |
+| `nixdev.applications.<name>.slot` | Unique routing slot | integer |
+| `nixdev.applications.<name>.scaling` | Scaling mode | e.g. `scale-to-zero` |
+| `nixdev.applications.<name>.wake` | Wake front for a sleeping workload | e.g. `keda` |
+| `nixdev.applications.<name>.state.<dir>.hostPath` | Node path backing a catalogued directory | string |
+| `nixdev.applications.<name>.state.<dir>.claim` | Claim backing a catalogued directory | string |
+| `nixdev.applications.<name>.env` | Plain environment variables | attrs of strings |
+| `nixdev.applications.<name>.credentials.secret` | Secret that delivers the catalogued variables | Secret name |
+| `nixdev.applications.<name>.credentials.keys.<VAR>` | Secret key for a variable, when it differs from the variable name | string |
+| `nixdev.applications.<name>.probes.<probe>.<field>` | Budget override for a probe the catalogue warrants | e.g. `failureThreshold` |
+| `nixdev.applications.<name>.resources.cpuRequest` | CPU request | string |
+| `nixdev.applications.<name>.resources.cpuLimit` | CPU limit | string |
+| `nixdev.applications.<name>.resources.memoryRequest` | Memory request | string |
+| `nixdev.applications.<name>.resources.memoryLimit` | Memory limit | string |
+| `nixdev.applications.<name>.adopt` | Sync and diff server-side, taking over an existing object | boolean, default `false` |
+| `nixdev.applications.<name>.harden` | Stamp the catalogue's hardening classes on the pod | boolean, default `true` |
 
-Each is refused in both directions: a tool that writes a database and is declared without a backing
-does not render onto a pod's ephemeral filesystem, a tool that reads no credential may not name a
-Secret, and a budget for a probe the software does not warrant is an eval error rather than an
-attribute quietly dropped on the way to the manifest.
+The catalogue supplies each directory's path inside the container and the declaration supplies
+what backs it; the catalogue supplies which probes exist and their paths, and the declaration may
+override their budgets; the catalogue supplies the credential variable names, and the declaration
+names the Secret. Backing a directory the tool does not write, naming a Secret for a tool that
+reads no credential, or budgeting a probe the tool does not warrant is an evaluation error.
 
-Nothing here forwards a nested attrset into the grammar untouched. `resources` names four scalars
-rather than taking a free-form resource map, because a map is how a device request — which is a
-fact about the software — arrives through a deployment; and the hardening classes are not
-declarable at all, so a deployment can decline to stamp them and cannot loosen them.
+`adopt` is a declaration term, not a catalogue one: whether an object of that name already exists
+is that cluster's history, not a property of the software.
 
-The bar is byte-identical rendering: `checks/cluster-parity.nix` renders a nixdev declaration and a
-hand-written grammar block into two environments and diffs the trees. An adopter's apps are already
-running, and a manifest that moves is a sync. `adopt` — server-side apply and diff, for taking over
-objects that already exist — is therefore a declaration term and not a catalogue one: whether a
-Deployment of this name is already running is that cluster's history, not a fact about the software.
+## Checks and tests
 
-## Platform support
+`nix flake check` evaluates the `checks.x86_64-linux` outputs:
 
-**NixOS:** Full. Options resolve to nixpkgs attributes; the NixOS backend installs them via
-`environment.systemPackages`. Selected Python modules are assembled into the selected interpreter
-with `python.withPackages`, so host-library selection means the module is actually importable.
+| Check | What it verifies |
+|---|---|
+| `tiers` | The tier catalogue is a true partition of the tool catalogue (except the Rust floors); selecting a tier resolves to exactly its keys; a key named both directly and through a tier is merged once; no tier selects a Rust floor |
+| `cluster-eval` | The example surface renders and resolves; an empty surface renders no apps; every guard refuses in both directions, with each guard's message asserted; warnings for scale-to-zero without a wake front and for declining hardening |
+| `cluster-render` | Renders the example manifests and reads them back with `yq`: container ports, `Recreate` strategy, volumes and host path type, images, probes, security context, resources, secret references, Service type, adoption annotations, and the single rendered namespace |
+| `cluster-parity` | Renders `examples/all/values.nix` through the cluster module and `examples/parity/grammar.nix` by hand through the grammar, then diffs the two trees byte for byte |
 
-**Arch / CachyOS (via system-manager):** Publishes `nixdev.archPackages` and `nixdev.aurPackages`
-for the host to consume via its own reconciler (e.g., nixarch). Cannot install anything itself,
-because Arch's distro tooling owns that decision.
+The checks use `nixidy` and the `nixk3s` grammar. The cluster checks read the example declarations
+in `examples/all/values.nix`; all values in it are invented for the check.
 
-## Related projects
+Continuous integration is configured in `.ci/ccid.toml` and run through `.ci/run-cached.sh` by the
+ccid runner. The `verify` job runs the `native` and `list` selectors on push to `main`, on pull
+requests and on manual dispatch; the `heavy` job runs the `all-systems` selector on manual dispatch
+only. The Forgejo workflows under `.forgejo/workflows/` are generated from that configuration.
 
-Part of the same independently-usable NixOS module family: [nixfont](https://github.com/corbet-nix/nixfont-corbet-ch)
-(fonts as a shared concern), [nixoffice](https://github.com/corbet-nix/nixoffice-corbet-ch)
-(the documents half of a workstation), [nixprint](https://github.com/corbet-nix/nixprint-corbet-ch)
-(printing declared), and [nixram](https://github.com/corbet-nix/nixram-corbet-ch) (memory-pressure tuning).
+## Scope
+
+nixdev owns only the developer toolbox. Adjacent concerns are owned elsewhere, as recorded in the
+catalogue:
+
+- Terminal editors and terminal git tools (for example neovim, helix, lazygit, delta, git-lfs) are
+  catalogued by nixsh; nixdev names graphical editors and graphical Git clients only.
+- Git configuration belongs to nixarch or a user's dotfiles; nixdev installs binaries only.
+- Shell furniture such as `direnv` and `jq`/`yq` is nixsh's.
+- Database tooling of every kind belongs to nixdb.
+- `rclone` belongs to nixcloud, which declares it when its cloud mounts are enabled.
+- The Typst compiler, whose output a person reads, belongs to nixoffice; nixdev carries only the
+  Typst LSP and formatter.
+- Per-project language versions, dependencies and virtual environments belong to the project's own
+  build files (`pyproject.toml`, `uv.lock`), not to a host-level declaration.
+
+## Related repositories
+
+- [nixk3s](https://github.com/corbet-nix/nixk3s-corbet-ch) provides the app grammar and the
+  consumer-module factory used by the cluster plane; it is a flake input.
+- [nixidy](https://github.com/arnarg/nixidy) is the renderer the cluster module defines into; it is
+  a flake input used by the checks.
+- nixarch consumes `nixdev.archPackages` and `nixdev.aurPackages` through its own pacman
+  reconciler.
+
+No sibling `nix*` repository lists nixdev as a flake input; it is consumed by composing one of its
+modules into a host or cluster evaluation.
 
 ## Licence
 
