@@ -137,8 +137,8 @@
   # own group.
   observability = {
     # Axiom's own CLI (github.com/axiomhq/cli): query, stream, and manage datasets on the hosted
-    # axiom.co log-analytics platform. AUR-only -- checked three ways on 2026-08-07: `pacman -Si
-    # axiom-bin` finds it in none of this host's configured repos (core/extra/multilib nor any of
+    # axiom.co log-analytics platform. AUR-only -- checked three ways: `pacman -Si
+    # axiom-bin` finds it in none of the configured repos (core/extra/multilib nor any of
     # the cachyos/cachyos-v3/cachyos-core-v3/cachyos-extra-v3 CachyOS repos); archlinux.org's
     # package search returns zero results, so no Arch-family repository carries it under any
     # name; the AUR RPC finds it (PackageBase `axiom-bin`, URL axiom.co, description "Powerful
@@ -420,7 +420,7 @@
   # NOT set, so those keep self-provisioning as fallback), and typescript/eslint resolve from
   # each project's own dependencies by design -- a host-level copy would satisfy neither
   # opencode's detection nor this repo's rule that project dependencies live with the project.
-  # What remains is what opencode needs a host to provide as a command. Verified 2026-09-04:
+  # What remains is what opencode needs a host to provide as a command. Verified:
   # every `arch` name against archlinux.org + the AUR RPC + `pacman -Si` on CachyOS, every
   # `nixpkgs` name by force-evaluating the derivation's `name` at nixpkgs-unstable HEAD
   # (existence alone cannot tell a live attribute from a rename-to-throw).

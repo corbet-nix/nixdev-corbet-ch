@@ -23,7 +23,7 @@
 {
   tiers = {
     # What it takes to BUILD software: interpreters, compilers and package tools. The set a CI
-    # runner calls by name (the Crow agent on corbet-server) and what every workstation has; no
+    # runner calls by name (a CI runner's build agent) and what every workstation has; no
     # editor, cloud client or language server. A headless host that builds nothing takes none.
     toolchains = {
       python = [
@@ -109,7 +109,7 @@
     };
 
     # The operator's side of the toolbox: operating infrastructure rather than writing software.
-    # Kept here until Julian decides whether it earns a family of its own.
+    # Kept here until it is decided whether it earns a family of its own.
     cloud = {
       providers = [
         "gcp"
@@ -132,7 +132,7 @@
     };
 
     # `minikube` ships a `kubectl` shim that shadows the real client, so this tier never belongs on
-    # a host whose operator kubectl must win (srv).
+    # a host whose own kubectl must win (a cluster node).
     kubernetes = {
       kubernetes = [
         "k9s"
