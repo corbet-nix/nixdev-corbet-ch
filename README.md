@@ -39,8 +39,13 @@ pulls in the whole catalogue.
 | `lib.applications` | the cluster catalogue (`lib/applications.nix`, its `applications` attribute) |
 | `lib.mkRustRelease` | the parameterized Rust-release helper (`lib/rust-release.nix`) |
 | `lib.mkRustupStableInstall` | the parameterized rustup-stable install helper (`lib/rustup-stable.nix`) |
-| `checks.x86_64-linux.{tiers,backends,rust-release-lib,rust-release-producer,rust-release-consumer,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
+| `devShells.x86_64-linux.{rust,go,node,typst,python-ml,nix-dev}` | the project shells (`shells/*.nix`) |
+| `checks.x86_64-linux.{tiers,backends,devshells,rust-release-lib,rust-release-producer,rust-release-consumer,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
 | `formatter.x86_64-linux` | `nixfmt-rfc-style` |
+
+### Project shells
+
+A consumer flake re-exports a project shell by name, for example `devShells.${system}.rust = nixdev.devShells.${system}.rust;`, and enters it with `nix develop`. A shell installs nothing on a host; it exists only inside `nix develop`. The shells are parameterized by the caller's pinned nixpkgs. A Deno shell deliberately does not live here.
 
 Checks and the formatter are provided for `x86_64-linux` only. The NixOS and system-manager
 module outputs are plain file paths, so they take `pkgs`, `config` and `lib` from whichever
@@ -323,6 +328,7 @@ is that cluster's history, not a property of the software.
 |---|---|
 | `tiers` | The tier catalogue is a true partition of the tool catalogue (except the Rust floors); selecting a tier resolves to exactly its keys; a key named both directly and through a tier is merged once; no tier selects a Rust floor |
 | `backends` | Every catalogue entry resolves and evaluates against the pinned nixpkgs; the NixOS backend builds a working Python environment for host-level libraries, refuses libraries without an interpreter, warns about tools with no nixpkgs equivalent, and applies the stable-toolchain join and desktop-entry correction; the Arch backend publishes the correct pacman and AUR lists |
+| `devshells` | Every project shell evaluates against the pinned nixpkgs and carries its declared name; the `python-ml` shell exports its library path |
 | `rust-release-lib` | Offline proof of `lib.mkRustRelease` and `lib.mkRustupStableInstall`: path derivation, channel-manifest parsing, guard assertions, shell syntax validity, and rendered installer flags |
 | `rust-release-producer` | Offline NixOS evaluation of `nixosModules.rust-release-producer`: a disabled configuration adds no service, timer or tmpfiles rule; minimal and full enabled configurations wire the state directories, environment, credential, bind paths and timer as declared |
 | `rust-release-consumer` | Offline Home Manager evaluation of `homeManagerModules.rust-release-consumer`: a disabled configuration adds no user service or timer; minimal and full enabled configurations wire the environment, restart policy and timer as declared, and the generated update scripts pass shell syntax checks |

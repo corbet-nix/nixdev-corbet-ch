@@ -119,6 +119,9 @@
           # exactly its tools, merged once with a host's own keys.
           tiers = import ./checks/tiers.nix { inherit pkgs lib; };
 
+          # Every project shell resolves its packages against the pinned nixpkgs.
+          devshells = import ./checks/devshells.nix { inherit pkgs lib; };
+
           # NixOS and Arch backends plus full nixpkgs attribute resolution for lib/tools.nix.
           backends = import ./checks/backends.nix {
             inherit
@@ -177,6 +180,26 @@
             values = ./examples/all/values.nix;
             grammar = ./examples/parity/grammar.nix;
           };
+        }
+      );
+
+      # Project shells: the reusable per-language development environments, parameterized by the
+      # caller's pinned nixpkgs via `pkgsFor`. A consumer flake does:
+      #   devShells.${system}.rust = nixdev.devShells.${system}.rust;
+      # Nothing here installs on a host; a shell exists only inside `nix develop`.
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = pkgsFor system;
+          callShell = name: import (./shells + "/${name}.nix") { inherit pkgs; };
+        in
+        {
+          rust = callShell "rust";
+          go = callShell "go";
+          node = callShell "node";
+          typst = callShell "typst";
+          python-ml = callShell "python-ml";
+          nix-dev = callShell "nix-dev";
         }
       );
 
