@@ -64,6 +64,10 @@
       systemManagerModules.nixdev = ./modules/arch.nix;
       systemManagerModules.default = ./modules/arch.nix;
 
+      # The Rust release producer: a NixOS systemd service and timer that publishes the next Rust
+      # release pin. Inert until `nixdev.rustReleaseProducer.enable` is set.
+      nixosModules.rust-release-producer = ./modules/rust-release-producer.nix;
+
       # The cluster plane: the developer's tools that run in the cluster rather than on a desk.
       # Only one module in the class, so `.default` is honest rather than invented.
       #
@@ -123,6 +127,16 @@
           rust-release-lib = import ./checks/rust-release-lib.nix {
             inherit pkgs lib;
             inherit (self.lib) mkRustRelease mkRustupStableInstall;
+          };
+
+          # Offline NixOS evaluation of the Rust release producer module.
+          rust-release-producer = import ./checks/rust-release-producer.nix {
+            inherit
+              nixpkgs
+              system
+              pkgs
+              lib
+              ;
           };
 
           # The cluster module's own resolution and every guard it makes, in BOTH directions: an
