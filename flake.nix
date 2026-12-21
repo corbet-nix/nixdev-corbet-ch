@@ -68,6 +68,12 @@
       # release pin. Inert until `nixdev.rustReleaseProducer.enable` is set.
       nixosModules.rust-release-producer = ./modules/rust-release-producer.nix;
 
+      # The Rust release consumer: a Home Manager systemd user service and timer that applies
+      # the pinned Rust release via rustup. Inert until
+      # `nixdev.rustReleaseConsumer.enable` is set.
+      homeManagerModules.rust-release-consumer = ./modules/rust-release-consumer.nix;
+      homeManagerModules.default = self.homeManagerModules.rust-release-consumer;
+
       # The cluster plane: the developer's tools that run in the cluster rather than on a desk.
       # Only one module in the class, so `.default` is honest rather than invented.
       #
@@ -138,6 +144,9 @@
               lib
               ;
           };
+
+          # Offline Home Manager evaluation of the Rust release consumer module.
+          rust-release-consumer = import ./checks/rust-release-consumer.nix { inherit pkgs lib; };
 
           # The cluster module's own resolution and every guard it makes, in BOTH directions: an
           # empty surface renders nothing, a declared one resolves, and each refusal gets a

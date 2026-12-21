@@ -32,13 +32,14 @@ pulls in the whole catalogue.
 | `nixosModules.nixdev` | `./modules/nixdev.nix` — the policy module only, installing nothing |
 | `nixosModules.default`, `nixosModules.install` | `./modules/nixos.nix` — policy plus the NixOS installer |
 | `nixosModules.rust-release-producer` | `./modules/rust-release-producer.nix` — the Rust release producer service and timer
+| `homeManagerModules.rust-release-consumer`, `homeManagerModules.default` | `./modules/rust-release-consumer.nix` — the Rust release consumer user service and timer |
 | `systemManagerModules.nixdev`, `systemManagerModules.default` | `./modules/arch.nix` — policy plus the Arch package lists |
 | `nixidyModules.nixdev`, `nixidyModules.default` | the cluster module, built with `nixk3s.lib.mkConsumerModule` from `lib/applications.nix` |
 | `lib.tools` | the tool catalogue (`lib/tools.nix`) |
 | `lib.applications` | the cluster catalogue (`lib/applications.nix`, its `applications` attribute) |
 | `lib.mkRustRelease` | the parameterized Rust-release helper (`lib/rust-release.nix`) |
 | `lib.mkRustupStableInstall` | the parameterized rustup-stable install helper (`lib/rustup-stable.nix`) |
-| `checks.x86_64-linux.{tiers,backends,rust-release-lib,rust-release-producer,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
+| `checks.x86_64-linux.{tiers,backends,rust-release-lib,rust-release-producer,rust-release-consumer,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
 | `formatter.x86_64-linux` | `nixfmt-rfc-style` |
 
 Checks and the formatter are provided for `x86_64-linux` only. The NixOS and system-manager
@@ -324,6 +325,7 @@ is that cluster's history, not a property of the software.
 | `backends` | Every catalogue entry resolves and evaluates against the pinned nixpkgs; the NixOS backend builds a working Python environment for host-level libraries, refuses libraries without an interpreter, warns about tools with no nixpkgs equivalent, and applies the stable-toolchain join and desktop-entry correction; the Arch backend publishes the correct pacman and AUR lists |
 | `rust-release-lib` | Offline proof of `lib.mkRustRelease` and `lib.mkRustupStableInstall`: path derivation, channel-manifest parsing, guard assertions, shell syntax validity, and rendered installer flags |
 | `rust-release-producer` | Offline NixOS evaluation of `nixosModules.rust-release-producer`: a disabled configuration adds no service, timer or tmpfiles rule; minimal and full enabled configurations wire the state directories, environment, credential, bind paths and timer as declared |
+| `rust-release-consumer` | Offline Home Manager evaluation of `homeManagerModules.rust-release-consumer`: a disabled configuration adds no user service or timer; minimal and full enabled configurations wire the environment, restart policy and timer as declared, and the generated update scripts pass shell syntax checks |
 | `cluster-eval` | The example surface renders and resolves; an empty surface renders no apps; every guard refuses in both directions, with each guard's message asserted; warnings for scale-to-zero without a wake front and for declining hardening |
 | `cluster-render` | Renders the example manifests and reads them back with `yq`: container ports, `Recreate` strategy, volumes and host path type, images, probes, security context, resources, secret references, Service type, adoption annotations, and the single rendered namespace |
 | `cluster-parity` | Renders `examples/all/values.nix` through the cluster module and `examples/parity/grammar.nix` by hand through the grammar, then diffs the two trees byte for byte |
