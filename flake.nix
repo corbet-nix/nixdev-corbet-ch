@@ -92,10 +92,12 @@
       };
       nixidyModules.default = self.nixidyModules.nixdev;
 
-      # The catalogues, exposed so a consumer can inspect or validate them without re-reading the
-      # files.
+      # The catalogues and parameterized helpers, exposed so a consumer can inspect, validate or
+      # compose them without re-reading the files.
       lib.tools = import ./lib/tools.nix { };
       lib.applications = (import ./lib/applications.nix { }).applications;
+      lib.mkRustRelease = import ./lib/rust-release.nix;
+      lib.mkRustupStableInstall = import ./lib/rustup-stable.nix;
 
       checks = forAllSystems (
         system:
@@ -106,6 +108,12 @@
           # The tier catalogue is a true partition of the tool catalogue, and a tier resolves to
           # exactly its tools, merged once with a host's own keys.
           tiers = import ./checks/tiers.nix { inherit pkgs lib; };
+
+          # Offline proof of the parameterized Rust release and rustup-stable helpers.
+          rust-release-lib = import ./checks/rust-release-lib.nix {
+            inherit pkgs lib;
+            inherit (self.lib) mkRustRelease mkRustupStableInstall;
+          };
 
           # The cluster module's own resolution and every guard it makes, in BOTH directions: an
           # empty surface renders nothing, a declared one resolves, and each refusal gets a
