@@ -4,6 +4,10 @@
 # refuses libraries without an interpreter, warns about tools with no nixpkgs equivalent, and
 # joins the stable Rust toolchain and desktop-entry correction; the Arch backend publishes the
 # correct pacman and AUR lists.
+#
+# This check supersedes the retired experiments/validate-nixpkgs-names.nix and
+# experiments/validate-python-environment.nix, which were manual nix-instantiate/nix-build
+# recipes against an unpinned nixpkgs lookup and are now proven here against the pinned nixpkgs in CI.
 {
   nixpkgs,
   system,

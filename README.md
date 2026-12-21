@@ -336,6 +336,8 @@ is that cluster's history, not a property of the software.
 | `cluster-render` | Renders the example manifests and reads them back with `yq`: container ports, `Recreate` strategy, volumes and host path type, images, probes, security context, resources, secret references, Service type, adoption annotations, and the single rendered namespace |
 | `cluster-parity` | Renders `examples/all/values.nix` through the cluster module and `examples/parity/grammar.nix` by hand through the grammar, then diffs the two trees byte for byte |
 
+The catalogue-resolution and Python-environment validations formerly kept as manual recipes under `experiments/` live in `backends` and run in CI; there is no `experiments/` directory.
+
 The checks use `nixidy` and the `nixk3s` grammar. The cluster checks read the example declarations
 in `examples/all/values.nix`; all values in it are invented for the check.
 
