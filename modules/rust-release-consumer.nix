@@ -16,8 +16,8 @@ let
         exit 75
       fi
       before=$(rustc --version --verbose 2>/dev/null || true)
-      rustup default '${lib.escapeShellArg cat.channel}'
-      rustup update '${lib.escapeShellArg cat.channel}'
+      rustup default ${lib.escapeShellArg cat.channel}
+      rustup update ${lib.escapeShellArg cat.channel}
       after=$(rustc --version --verbose)
     ''
     + lib.optionalString (cfg.afterSwitchCommand != null) ''

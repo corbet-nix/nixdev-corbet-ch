@@ -31,7 +31,7 @@ pulls in the whole catalogue.
 |---|---|
 | `nixosModules.nixdev` | `./modules/nixdev.nix` — the policy module only, installing nothing |
 | `nixosModules.default`, `nixosModules.install` | `./modules/nixos.nix` — policy plus the NixOS installer |
-| `nixosModules.rust-release-producer` | `./modules/rust-release-producer.nix` — the Rust release producer service and timer
+| `nixosModules.rust-release-producer` | `./modules/rust-release-producer.nix` — the Rust release producer service and timer |
 | `homeManagerModules.rust-release-consumer`, `homeManagerModules.default` | `./modules/rust-release-consumer.nix` — the Rust release consumer user service and timer |
 | `systemManagerModules.nixdev`, `systemManagerModules.default` | `./modules/arch.nix` — policy plus the Arch package lists |
 | `nixidyModules.nixdev`, `nixidyModules.default` | the cluster module, built with `nixk3s.lib.mkConsumerModule` from `lib/applications.nix` |

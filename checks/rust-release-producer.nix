@@ -81,6 +81,19 @@ let
     };
 
   disabledCfg = evalCfg { enable = false; };
+
+  # Disabled must stay inert even when no catalogue/packages/user are set:
+  # the module must not force those required options when the guard is off.
+  bareDisabledCfg = nixpkgs.lib.nixosSystem {
+    inherit system;
+    modules = [
+      ../modules/rust-release-producer.nix
+      {
+        system.stateVersion = "26.11";
+        nixdev.rustReleaseProducer.enable = false;
+      }
+    ];
+  };
   minimalCfg = evalCfg {
     enable = true;
     kacheConfig = null;
@@ -112,6 +125,13 @@ let
     lib.optional (disabledCfg.config.systemd.services ? rust-release) "disabled: service present"
     ++ lib.optional (disabledCfg.config.systemd.timers ? rust-release) "disabled: timer present"
     ++ lib.optional (hasTmpRule disabledCfg state) "disabled: tmpfiles rule added"
+    ++ lib.optional (
+      bareDisabledCfg.config.systemd.services ? rust-release
+    ) "bare-disabled: service present"
+    ++ lib.optional (
+      bareDisabledCfg.config.systemd.timers ? rust-release
+    ) "bare-disabled: timer present"
+    ++ lib.optional (hasTmpRule bareDisabledCfg state) "bare-disabled: tmpfiles rule added"
     ++ lib.optional (
       minimalCfg.config.systemd.services.rust-release.serviceConfig.SuccessExitStatus != "75"
     ) "minimal: SuccessExitStatus"

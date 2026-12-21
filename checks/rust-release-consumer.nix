@@ -46,7 +46,32 @@ let
       ];
     }).config;
 
+  # Disabled must stay inert even when no catalogue (or dist/update) is set:
+  # the module must not force those options when the guard is off.
+  bareDisabledCfg =
+    (lib.evalModules {
+      specialArgs = { inherit pkgs; };
+      modules = [
+        stubHm
+        ../modules/rust-release-consumer.nix
+        {
+          nixdev.rustReleaseConsumer.enable = false;
+        }
+      ];
+    }).config;
+
   disabledCfg = evalCfg { enable = false; };
+
+  # A channel carrying shell metacharacters must survive as exactly one
+  # argument: escapeShellArg alone (no outer quotes) is what guarantees it.
+  metaChannel = "nightly metachar'; rm -rf /";
+  metaCfg = evalCfg {
+    enable = true;
+    catalogue = fixtureCat // {
+      channel = metaChannel;
+    };
+  };
+  metaExec = metaCfg.systemd.user.services.rustup-stable-update.Service.ExecStart;
   minimalCfg = evalCfg {
     enable = true;
     rustupHome = null;
@@ -72,6 +97,8 @@ let
   evalFailures =
     lib.optional (disabledCfg.systemd.user.services != { }) "disabled: services present"
     ++ lib.optional (disabledCfg.systemd.user.timers != { }) "disabled: timers present"
+    ++ lib.optional (bareDisabledCfg.systemd.user.services != { }) "bare-disabled: services present"
+    ++ lib.optional (bareDisabledCfg.systemd.user.timers != { }) "bare-disabled: timers present"
     ++ lib.optional (
       minimalSvc.Service.RestartPreventExitStatus != "1"
     ) "minimal: RestartPreventExitStatus"
@@ -99,19 +126,22 @@ let
   runChecks = pkgs.runCommand "nixdev-rust-release-consumer" { } ''
     ${pkgs.bash}/bin/bash -n ${minimalExec}
     ${pkgs.bash}/bin/bash -n ${fullExec}
-    grep -q 'exit 75' ${minimalExec}
-    grep -q "rustup default 'stable'" ${minimalExec}
-    grep -q "rustup update 'stable'" ${minimalExec}
-    if grep -q 'kache-toolchain-reset' ${minimalExec}; then
+    ${pkgs.bash}/bin/bash -n ${metaExec}
+    grep -qF -- 'exit 75' ${minimalExec}
+    grep -qF -- "rustup default ${lib.escapeShellArg fixtureCat.channel}" ${minimalExec}
+    grep -qF -- "rustup update ${lib.escapeShellArg fixtureCat.channel}" ${minimalExec}
+    grep -qF -- "rustup default ${lib.escapeShellArg metaChannel}" ${metaExec}
+    grep -qF -- "rustup update ${lib.escapeShellArg metaChannel}" ${metaExec}
+    if grep -qF -- 'kache-toolchain-reset' ${minimalExec}; then
       echo "minimal script must not contain kache-toolchain-reset" >&2
       exit 1
     fi
-    if grep -q 'rust-nightly-consumer' ${minimalExec}; then
+    if grep -qF -- 'rust-nightly-consumer' ${minimalExec}; then
       echo "minimal script must not contain rust-nightly-consumer" >&2
       exit 1
     fi
-    grep -q '${stubReset}/bin/kache-toolchain-reset /tmp/kache' ${fullExec}
-    grep -q '${stubNightly}/bin/rust-nightly-consumer' ${fullExec}
+    grep -qF -- '${stubReset}/bin/kache-toolchain-reset /tmp/kache' ${fullExec}
+    grep -qF -- '${stubNightly}/bin/rust-nightly-consumer' ${fullExec}
     touch "$out"
   '';
 in
