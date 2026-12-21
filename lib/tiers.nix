@@ -148,6 +148,7 @@
     optional = {
       iac = [ "packer" ];
       editors = [ "intellij-idea-community-edition" ];
+      rust = [ "cargo-fuzz" ];
     };
   };
 

@@ -109,6 +109,16 @@
           # exactly its tools, merged once with a host's own keys.
           tiers = import ./checks/tiers.nix { inherit pkgs lib; };
 
+          # NixOS and Arch backends plus full nixpkgs attribute resolution for lib/tools.nix.
+          backends = import ./checks/backends.nix {
+            inherit
+              nixpkgs
+              system
+              pkgs
+              lib
+              ;
+          };
+
           # Offline proof of the parameterized Rust release and rustup-stable helpers.
           rust-release-lib = import ./checks/rust-release-lib.nix {
             inherit pkgs lib;

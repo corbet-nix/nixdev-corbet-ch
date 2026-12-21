@@ -222,6 +222,10 @@
       arch = "cargo-tauri";
       nixpkgs = "cargo-tauri";
     };
+    cargo-fuzz = {
+      arch = "cargo-fuzz";
+      nixpkgs = "cargo-fuzz";
+    };
   };
 
   # ── Python ─────────────────────────────────────────────────────────────────────────────────

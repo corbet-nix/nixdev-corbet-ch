@@ -35,7 +35,9 @@ pulls in the whole catalogue.
 | `nixidyModules.nixdev`, `nixidyModules.default` | the cluster module, built with `nixk3s.lib.mkConsumerModule` from `lib/applications.nix` |
 | `lib.tools` | the tool catalogue (`lib/tools.nix`) |
 | `lib.applications` | the cluster catalogue (`lib/applications.nix`, its `applications` attribute) |
-| `checks.x86_64-linux.{tiers,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
+| `lib.mkRustRelease` | the parameterized Rust-release helper (`lib/rust-release.nix`) |
+| `lib.mkRustupStableInstall` | the parameterized rustup-stable install helper (`lib/rustup-stable.nix`) |
+| `checks.x86_64-linux.{tiers,backends,rust-release-lib,cluster-eval,cluster-render,cluster-parity}` | the repository's checks |
 | `formatter.x86_64-linux` | `nixfmt-rfc-style` |
 
 Checks and the formatter are provided for `x86_64-linux` only. The NixOS and system-manager
@@ -61,7 +63,7 @@ error rather than a silent no-op.
 | `nixdev.storage` | `listOf (enum …)` | `[ ]` | Remote object-storage clients | `s3cmd` |
 | `nixdev.observability` | `listOf (enum …)` | `[ ]` | Observability / log-analytics CLIs | `axiom` |
 | `nixdev.languages` | `listOf (enum …)` | `[ ]` | Language toolchains and Node package managers | `go`, `deno`, `bun`, `node`, `pnpm`, `yarn`, `npm-check-updates` |
-| `nixdev.rust` | `listOf (enum …)` | `[ ]` | Rust tooling; `stable-toolchain` and `rustup` are mutually exclusive host floors | `stable-toolchain`, `rustup`, `cargo-tauri` |
+| `nixdev.rust` | `listOf (enum …)` | `[ ]` | Rust tooling; `stable-toolchain` and `rustup` are mutually exclusive host floors | `stable-toolchain`, `rustup`, `cargo-tauri`, `cargo-fuzz` |
 | `nixdev.python` | `listOf (enum …)` | `[ ]` | Python interpreter and `uv` | `python`, `uv` |
 | `nixdev.pythonLibraries` | `listOf (enum …)` | `[ ]` | Host-level Python libraries, assembled into the selected interpreter on NixOS | `pyyaml` |
 | `nixdev.gitExtras` | `listOf (enum …)` | `[ ]` | Graphical git tooling | `github-desktop`, `meld` |
@@ -125,6 +127,7 @@ entries with `aur = true`, which are published through `nixdev.aurPackages` rath
 | `rust` | `stable-toolchain` | `rust` | `rustc` | NixOS override joins rustc, cargo, rustfmt, clippy, rust-analyzer |
 | `rust` | `rustup` | `rustup` | `rustup` | |
 | `rust` | `cargo-tauri` | `cargo-tauri` | `cargo-tauri` | |
+| `rust` | `cargo-fuzz` | `cargo-fuzz` | `cargo-fuzz` | |
 | `python` | `python` | `python` | `python3` | Python interpreter |
 | `python` | `uv` | `uv` | `uv` | |
 | `pythonLibraries` | `pyyaml` | `python-yaml` | `python3Packages.pyyaml` | Python module |
@@ -174,7 +177,7 @@ single keys on top. Nothing is installed unless the host names a tier or a key.
 | `gui` | `editors`: `zed`, `vscode`, `gnome-builder`, `qtcreator`, `pycharm`; `gitExtras`: `github-desktop`, `meld` |
 | `cloud` | `providers`: all eight; `iac`: `opentofu`, `terragrunt`; `storage`: `s3cmd`; `observability`: `axiom` |
 | `kubernetes` | `kubernetes`: `k9s`, `kubectx`, `helm`, `helmfile`, `kind`, `minikube` |
-| `optional` | `iac`: `packer`; `editors`: `intellij-idea-community-edition` |
+| `optional` | `iac`: `packer`; `editors`: `intellij-idea-community-edition`; `rust`: `cargo-fuzz` |
 
 Every tool key belongs to exactly one tier, except the exclusive Rust floors `stable-toolchain` and
 `rustup`, which belong to no tier and are chosen directly through `nixdev.rust`. `checks/tiers`
@@ -317,6 +320,8 @@ is that cluster's history, not a property of the software.
 | Check | What it verifies |
 |---|---|
 | `tiers` | The tier catalogue is a true partition of the tool catalogue (except the Rust floors); selecting a tier resolves to exactly its keys; a key named both directly and through a tier is merged once; no tier selects a Rust floor |
+| `backends` | Every catalogue entry resolves and evaluates against the pinned nixpkgs; the NixOS backend builds a working Python environment for host-level libraries, refuses libraries without an interpreter, warns about tools with no nixpkgs equivalent, and applies the stable-toolchain join and desktop-entry correction; the Arch backend publishes the correct pacman and AUR lists |
+| `rust-release-lib` | Offline proof of `lib.mkRustRelease` and `lib.mkRustupStableInstall`: path derivation, channel-manifest parsing, guard assertions, shell syntax validity, and rendered installer flags |
 | `cluster-eval` | The example surface renders and resolves; an empty surface renders no apps; every guard refuses in both directions, with each guard's message asserted; warnings for scale-to-zero without a wake front and for declining hardening |
 | `cluster-render` | Renders the example manifests and reads them back with `yq`: container ports, `Recreate` strategy, volumes and host path type, images, probes, security context, resources, secret references, Service type, adoption annotations, and the single rendered namespace |
 | `cluster-parity` | Renders `examples/all/values.nix` through the cluster module and `examples/parity/grammar.nix` by hand through the grammar, then diffs the two trees byte for byte |
